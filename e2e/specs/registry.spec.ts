@@ -32,7 +32,15 @@ for (const role of ['cc', 'cl', 'sa', 'ga'] as Array<ActRole>) {
       });
 
       await test.step('And the raised flag for the missing prophylaxis', async () => {
-        await expect(registryPage.patientRow(patient.identifier)).toContainText('RHD prophylaxis not prescribed');
+        // The page reads the flag lists once, and ACT Core joins a patient saved during a full refresh after it.
+        await expect(async () => {
+          await registryPage.goto();
+          await registryPage.search().fill(patient.identifier);
+          await expect(registryPage.patientRow(patient.identifier)).toHaveCount(1);
+          expect(await registryPage.patientRow(patient.identifier).textContent()).toContain(
+            'RHD prophylaxis not prescribed',
+          );
+        }).toPass({ timeout: 60 * 1000 });
       });
 
       await test.step('And their name opens their chart', async () => {

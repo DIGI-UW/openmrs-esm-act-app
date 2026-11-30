@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { type ActRole, recordRhdDiagnosis } from '../commands';
+import { type ActRole, recordRhdDiagnosis, waitForFlagRaised } from '../commands';
 import { roleStorageState, test } from '../core';
 import { ChartPage } from '../pages';
 
@@ -8,6 +8,7 @@ const flagName = 'RHD prophylaxis not prescribed';
 
 test.beforeEach(async ({ api, patient }) => {
   await recordRhdDiagnosis(api, patient.uuid);
+  await waitForFlagRaised(api, patient.uuid, flagName);
 });
 
 test.describe('As cl', () => {
