@@ -64,3 +64,23 @@ yarn build    # build to dist/
 ```
 
 On Node 25 or later, run the tests with `NODE_OPTIONS=--no-experimental-webstorage`.
+
+### E2E tests
+
+The Playwright suite in `e2e/` drives the app against a running ACT distro. Install the browser, copy
+`example.env` to `.env` and point `E2E_BASE_URL` at the instance, then run it:
+
+```sh
+npx playwright install chromium
+cp example.env .env
+yarn test-e2e --headed
+```
+
+Its global setup signs in as the admin account in `.env`, then makes two clinics (`E2E Health Centre` and `E2E
+Heart Clinic`) and one account per ACT role (`e2e-cc`, `e2e-dc`, `e2e-cl`, `e2e-sa`, `e2e-ia`, `e2e-ga`), plus
+`e2e-cl-heart`, a clinician at `E2E Heart Clinic`. On an instance where ACT Core has never refreshed flags and
+adherence, it runs that refresh once, as the Registry's flags need it. Specs keep their patients and counts at
+those clinics and name their studies `E2E ...`, so a real clinic's figures do not change. Dates are compared
+in the runner's time zone, so run the suite in the instance's.
+
+The distro's `e2e-tests-on-commit.yml` workflow runs the suite in its `run-act-app-e2e-tests` job.

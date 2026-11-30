@@ -16,7 +16,7 @@ export function parseAuditTime(value: string) {
   return parsed.isValid() ? parsed.toISOString() : value;
 }
 
-/** A row's time: "Today, 10:52" or "Yesterday, 17:05" for recent entries, else the full date and time. */
+/** A row's time, in English "Today, 10:52 AM" or "Yesterday, 05:05 PM" for recent entries, else the full date and time. */
 export function logTime(t: TFunction, iso: string, now = new Date()) {
   const time = dayjs(iso);
   const clock = formatTime(time.toDate());
@@ -29,7 +29,7 @@ export function logTime(t: TFunction, iso: string, now = new Date()) {
   return `${formatDate(time.toDate(), { time: false, noToday: true })}, ${clock}`;
 }
 
-/** A row's time window, "Today, 07:41 to 07:48", for reads folded into one row; one read shows its time alone. */
+/** A row's time window, in English "Today, 07:41 AM to 07:48 AM", for reads folded into one row; one read shows its time alone. */
 export function logTimeRange(t: TFunction, from: string, to: string, now = new Date()) {
   const start = logTime(t, from, now);
   return dayjs(to).diff(from, 'minute') < 1
