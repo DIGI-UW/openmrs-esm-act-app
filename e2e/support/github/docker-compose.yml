@@ -1,5 +1,4 @@
 # The ACT distro's seeded stack for the e2e.yml workflow, with the frontend rebuilt around this checkout's ACT app.
-# The backend takes the distro's own service definition, whose mounts carry ACT's configuration onto the seeded image.
 services:
   gateway:
     image: openmrs/openmrs-reference-application-3-gateway:qa
@@ -17,6 +16,7 @@ services:
       API_URL: /openmrs
       SPA_CONFIG_URLS: /openmrs/spa/config-core_demo.json
 
+  # The backend takes the distro's own service definition, whose mounts carry ACT's configuration onto the seeded image.
   backend:
     extends:
       file: ${ACT_DISTRO_DIR:?set to a checkout of DIGI-UW/openmrs-distro-referenceapplication}/docker-compose.yml

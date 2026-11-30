@@ -2,7 +2,7 @@
 # Starts the ACT distro's seeded stack with this checkout's build of the ACT app in place of the one the distro ships.
 # Run `yarn build` first: the packed app carries dist/ as it stands.
 #
-# Usage: e2e/support/github/run-e2e-docker-env.sh <checkout of DIGI-UW/openmrs-distro-referenceapplication>
+# Usage, from the repo root: e2e/support/github/run-e2e-docker-env.sh <checkout of DIGI-UW/openmrs-distro-referenceapplication>
 set -euo pipefail
 
 ACT_DISTRO_DIR=$(cd -- "$1" && pwd)
