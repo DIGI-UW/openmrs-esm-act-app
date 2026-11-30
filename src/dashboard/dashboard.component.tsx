@@ -1222,7 +1222,7 @@ function Figures({
         )}
         <div className={styles.wide}>
           <div {...{ [sectionAttribute]: 'runCharts' }}>
-            <RunChartCard scope={scope} />
+            <RunChartCard scope={scope} asOf={asOf} />
           </div>
         </div>
       </div>
