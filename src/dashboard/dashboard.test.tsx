@@ -28,8 +28,10 @@ import DashboardExportWorkspace, { type DashboardExportWorkspaceProps } from './
 vi.mock('../reports/report-dataset.resource', () => ({ useReportDataset: vi.fn() }));
 // The card has its own tests; here it only shows what the Dashboard hands it.
 vi.mock('../run-charts/run-chart-card.component', () => ({
-  RunChartCard: ({ scope }: { scope: Record<string, string> }) => (
-    <div data-testid="run-chart-card">{JSON.stringify(scope)}</div>
+  RunChartCard: ({ scope, asOf }: { scope: Record<string, string>; asOf: string }) => (
+    <div data-testid="run-chart-card" data-as-of={asOf}>
+      {JSON.stringify(scope)}
+    </div>
   ),
 }));
 
@@ -702,6 +704,8 @@ describe('Dashboard', () => {
     expect(paramsOf(OPTIMISATION)).toEqual({ endDate: '2026-01-15' });
     expect(paramsOf(SCREENING)).toEqual({ endDate: '2026-01-15' });
     expect(paramsOf(DIAGNOSES)).toEqual({ endDate: '2026-01-15' });
+    // The run chart card follows the date too, rather than always charting the 12 months to today.
+    expect(screen.getByTestId('run-chart-card')).toHaveAttribute('data-as-of', '2026-01-15');
   });
 
   it('leaves out the cascade steps ACT Core counts only today when the date chosen is past, and says why', async () => {

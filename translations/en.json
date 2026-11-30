@@ -912,6 +912,7 @@
   "runChartRunningTotal": "A running total: no median or shifts are drawn, as a count that only grows sits on one side of its middle value, then the other.",
   "runCharts": "Run charts",
   "runChartsCardDescription": "A clinic's figures over time, worked out from the records as they are now",
+  "runChartsCardToDate": "The 12 months to {{date}}, the date the figures are as of",
   "runChartShiftAbove_one": "Shift: {{count}} in a row above the median",
   "runChartShiftAbove_other": "Shift: {{count}} in a row above the median",
   "runChartShiftBelow_one": "Shift: {{count}} in a row below the median",

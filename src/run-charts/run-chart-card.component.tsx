@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
-import { useConfig } from '@openmrs/esm-framework';
+import { formatDate, parseDate, useConfig } from '@openmrs/esm-framework';
 import { ActHomeCard } from '../act-home/act-home-card.component';
 import { useClinicLimit } from '../clinic-limit';
 import { type Config } from '../config-schema';
@@ -18,9 +18,10 @@ import styles from './run-charts.scss';
 
 /**
  * The Dashboard's run charts card: the default metric at the primary care clinic chosen, else the cardiac clinic, else
- * every clinic. A limited administrator gets their own clinic, as every clinic's row cannot be limited.
+ * every clinic, over the 12 months to the Dashboard's Figures as of date. A limited administrator gets their own
+ * clinic, as every clinic's row cannot be limited.
  */
-export function RunChartCard({ scope }: { scope: Record<string, string> }) {
+export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; asOf: string }) {
   const { t } = useTranslation();
   const { clinicLocationTags } = useConfig<Config>();
   const limit = useClinicLimit();
@@ -38,10 +39,11 @@ export function RunChartCard({ scope }: { scope: Record<string, string> }) {
     : {
         metric: defaultMetric,
         clinic: clinic || null,
-        startDate: dayjs().subtract(12, 'month').format('YYYY-MM-DD'),
-        endDate: dayjs().format('YYYY-MM-DD'),
+        startDate: dayjs(asOf).subtract(12, 'month').format('YYYY-MM-DD'),
+        endDate: asOf,
         points: defaultPeriod,
       };
+  const isPast = asOf < dayjs().format('YYYY-MM-DD');
   const chart = useRunChart(params);
   const held = withValue(chart.points);
   const median = held.length >= MIN_POINTS_FOR_MEDIAN && !accumulates(defaultMetric) ? chart.median : null;
@@ -53,6 +55,11 @@ export function RunChartCard({ scope }: { scope: Record<string, string> }) {
   const query = new URLSearchParams({ metric: defaultMetric });
   if (clinic) {
     query.set('clinic', clinic);
+  }
+  if (isPast) {
+    // The page opens on the Dashboard's range; its own default is the 12 months to today.
+    query.set('from', dayjs(asOf).subtract(12, 'month').format('YYYY-MM-DD'));
+    query.set('to', asOf);
   }
 
   let body: React.ReactNode;
@@ -112,6 +119,13 @@ export function RunChartCard({ scope }: { scope: Record<string, string> }) {
       <h3 className={styles.cardHeading}>
         {t('runChartTitle', '{{metric}}, {{clinic}}', { metric: label, clinic: clinicName })}
       </h3>
+      {isPast && (
+        <p className={styles.cardNote} data-testid="run-chart-card-range">
+          {t('runChartsCardToDate', 'The 12 months to {{date}}, the date the figures are as of', {
+            date: formatDate(parseDate(asOf), { time: false, noToday: true }),
+          })}
+        </p>
+      )}
       {body}
     </ActHomeCard>
   );
