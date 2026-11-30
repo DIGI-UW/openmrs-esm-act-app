@@ -78,10 +78,9 @@ yarn test-e2e --headed
 
 Its global setup signs in as the admin account in `.env`, then makes two clinics (`E2E Health Centre` and `E2E
 Heart Clinic`) and one account per ACT role (`e2e-cc`, `e2e-dc`, `e2e-cl`, `e2e-sa`, `e2e-ia`, `e2e-ga`), plus
-`e2e-cl-heart`, a clinician at `E2E Heart Clinic`. Each run sets a new random password on these accounts and
-keeps it only in the run's environment. On an instance where ACT Core has never refreshed flags and adherence,
-it runs that refresh once, as the Registry's flags need it. Specs keep their patients and counts at those
-clinics and name their studies `E2E ...`, so a real clinic's figures do not change. Dates are compared in the
-runner's time zone, so run the suite in the instance's.
+`e2e-cl-heart`, a clinician at `E2E Heart Clinic`. Each run sets a new random password on these accounts. On an
+instance where ACT Core has never refreshed flags and adherence, it runs that refresh once, as the Registry's
+flags need it. Specs keep their patients and counts at those clinics and name their studies `E2E ...`, so a real
+clinic's figures do not change. Dates are compared in the runner's time zone, so run the suite in the instance's.
 
 The distro's `e2e-tests-on-commit.yml` workflow runs the suite in its `run-act-app-e2e-tests` job.

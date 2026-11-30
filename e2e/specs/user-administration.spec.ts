@@ -1,16 +1,18 @@
+import { randomBytes } from 'node:crypto';
 import { type Page, expect } from '@playwright/test';
 import {
   actRoles,
   e2eCardiacClinic,
   e2eOtherClinicUser,
   e2ePrimaryCareClinic,
-  e2eUserPassword,
   e2eUsers,
   removeUser,
 } from '../commands';
 import { roleStorageState, test } from '../core';
 import { UsersPage } from '../pages';
 
+// The report records what is typed, so the new user gets a password of its own rather than the role accounts'.
+const newUserPassword = `E2e${randomBytes(9).toString('hex')}A1`;
 const newUsername = () => `e2e-new-${Date.now().toString(36)}${test.info().workerIndex}`;
 
 /** Changes the new user the page sends, as a user could by editing the request, to reach ACT Core's own checks. */
@@ -80,7 +82,7 @@ test.describe('As sa', () => {
       await usersPage.fillNewUser({
         familyName: 'Added',
         username,
-        password: e2eUserPassword(),
+        password: newUserPassword,
         role: 'Clinician',
         clinic: e2ePrimaryCareClinic.name,
       });
@@ -113,7 +115,7 @@ test.describe('As sa', () => {
       await usersPage.fillNewUser({
         familyName: 'Refused',
         username,
-        password: e2eUserPassword(),
+        password: newUserPassword,
         role: 'Clinician',
         clinic: e2ePrimaryCareClinic.name,
       });
@@ -142,7 +144,7 @@ test.describe('As sa', () => {
       await usersPage.fillNewUser({
         familyName: 'Refused',
         username,
-        password: e2eUserPassword(),
+        password: newUserPassword,
         role: 'Clinician',
         clinic: e2ePrimaryCareClinic.name,
       });
