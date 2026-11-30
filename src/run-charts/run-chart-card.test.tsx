@@ -118,10 +118,17 @@ describe('RunChartCard', () => {
 
     expect(asks()[0]?.clinic).toBe(ACIMI.uuid);
     expect(screen.getByRole('heading', { name: /Retained in care.*Acimi HCIII/ })).toBeInTheDocument();
+    // The Dashboard's figures with both clinics chosen count only patients at both; the card says it charts one.
+    expect(screen.getByTestId('run-chart-card-scope')).toHaveTextContent('The primary care clinic alone');
     expect(screen.getByRole('link', { name: /Open run charts/ })).toHaveAttribute(
       'href',
       `/openmrs/spa/home/act-run-charts?metric=active_registrants_seen_last_7_months&clinic=${ACIMI.uuid}`,
     );
+  });
+
+  it('says nothing about scope when one clinic or none is chosen', () => {
+    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid }} asOf={today} />);
+    expect(screen.queryByTestId('run-chart-card-scope')).not.toBeInTheDocument();
   });
 
   it('charts the cardiac clinic when only it is chosen', () => {

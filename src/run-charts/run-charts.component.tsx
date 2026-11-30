@@ -244,6 +244,14 @@ export default function RunCharts() {
               'Each point is the figure on its date, worked out from the records as they are now.',
             )}
           </span>
+          {clinic && (
+            <span data-testid="run-chart-clinic-scope">
+              {t(
+                'runChartClinicScope',
+                "A clinic's figures count every patient with it as their cardiac clinic or their primary care clinic.",
+              )}
+            </span>
+          )}
           {median === 0 && (
             <span data-testid="run-chart-median-zero">
               {t(
