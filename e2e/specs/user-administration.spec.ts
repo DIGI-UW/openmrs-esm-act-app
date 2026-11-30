@@ -11,7 +11,7 @@ import {
 import { roleStorageState, test } from '../core';
 import { UsersPage } from '../pages';
 
-// The report records what is typed, so the new user gets a password of its own rather than the role accounts'.
+// Keeps the role accounts' password out of the report, which records what is typed.
 const newUserPassword = `E2e${randomBytes(9).toString('hex')}A1`;
 const newUsername = () => `e2e-new-${Date.now().toString(36)}${test.info().workerIndex}`;
 
