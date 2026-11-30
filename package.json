@@ -11,7 +11,7 @@
     "serve": "rspack serve --mode=development",
     "build": "rspack --mode production",
     "analyze": "rspack --mode=production --env analyze=true",
-    "lint": "eslint src --max-warnings 0",
+    "lint": "eslint src e2e --max-warnings 0",
     "prettier": "prettier --write \"src/**/*.{ts,tsx}\" --list-different",
     "typescript": "tsc",
     "test": "cross-env TZ=UTC vitest run --passWithNoTests",
@@ -20,7 +20,8 @@
     "coverage": "cross-env TZ=UTC vitest run --coverage --passWithNoTests",
     "prepare": "husky install",
     "extract-translations": "i18next 'src/**/*.component.tsx' 'src/**/*.workspace.tsx' 'src/**/!(*.test).ts' --config ./tools/i18next-parser.config.js",
-    "check-translations": "yarn extract-translations && git diff --exit-code -- translations/en.json"
+    "check-translations": "yarn extract-translations && git diff --exit-code -- translations/en.json",
+    "test-e2e": "playwright test"
   },
   "browserslist": [
     "extends browserslist-config-openmrs"
@@ -62,7 +63,7 @@
     "@openmrs/eslint-config": "^2.1.0",
     "@openmrs/esm-framework": "next",
     "@openmrs/esm-styleguide": "next",
-    "@playwright/test": "^1.52.0",
+    "@playwright/test": "^1.65.1",
     "@swc/cli": "^0.3.12",
     "@swc/core": "^1.3.68",
     "@testing-library/dom": "^10.1.0",

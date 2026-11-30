@@ -1,0 +1,82 @@
+name: E2E Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  run-e2e-tests:
+    # Playwright's browser install is checked on ubuntu-24.04 only, as in the distro's E2E workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # The seeded images keep the distro's zone, and the specs compare the browser's dates with the server's
+      TZ: Africa/Kampala
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Copy test environment variables
+        run: cp example.env .env
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '20'
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install Playwright Browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Build the app
+        run: yarn build
+
+      - name: Checkout the distro's compose file and ACT configuration
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: DIGI-UW/openmrs-distro-referenceapplication
+          ref: main
+          path: e2e_distro
+          sparse-checkout: |
+            /docker-compose.yml
+            /distro/configuration/
+          sparse-checkout-cone-mode: false
+
+      - name: Start the ACT stack with this build
+        run: bash e2e/support/github/run-e2e-docker-env.sh e2e_distro
+
+      - name: Wait for the OpenMRS instance to start
+        timeout-minutes: 15
+        run: while [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/openmrs/login.htm)" != "200" ]]; do sleep 10; done
+
+      - name: Run E2E tests
+        run: yarn test-e2e
+
+      - name: Upload Report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 30
+
+      - name: Capture Server Logs
+        if: failure()
+        uses: jwalton/gh-docker-logs@2741064ab9d7af54b0b1ffb6076cf64c16f0220e # v2.2.2
+        with:
+          dest: './logs'
+
+      - name: Upload Logs as Artifact
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: server-logs
+          path: './logs'
