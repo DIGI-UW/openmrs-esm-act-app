@@ -258,6 +258,17 @@ describe('RunCharts', () => {
     expect(within(procedures).queryByText(/since/)).not.toBeInTheDocument();
   });
 
+  it("says a clinic's figures count patients with it as either clinic, only when a clinic is chosen", () => {
+    render(<RunCharts />);
+    expect(screen.queryByTestId('run-chart-clinic-scope')).not.toBeInTheDocument();
+
+    window.history.replaceState({}, '', `/home/act-run-charts?clinic=${GULU.uuid}`);
+    render(<RunCharts />);
+    expect(screen.getByTestId('run-chart-clinic-scope')).toHaveTextContent(
+      'cardiac clinic or their primary care clinic',
+    );
+  });
+
   it('draws a zero median but no shift bands, and says why', () => {
     window.history.replaceState({}, '', '/home/act-run-charts?metric=interventions_completed');
     const sparse = [0, 1, 0, 0, 2, 0, 1, 0, 0, 3, 0, 1].map((value, index) => point(index, value));
