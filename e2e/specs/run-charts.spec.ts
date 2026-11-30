@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import dayjs from 'dayjs';
 import { type ActRole, e2ePrimaryCareClinic } from '../commands';
 import { roleStorageState, test } from '../core';
@@ -51,10 +51,12 @@ test.describe('As cl', () => {
       await runChartsPage.goto({ metric: 'total_registrants', clinic: e2ePrimaryCareClinic.uuid, points: 'month' });
     });
 
-    await test.step('Then this month’s point counts at least that patient', async () => {
+    await test.step('Then this month’s point is above last month’s', async () => {
       const thisMonth = runChartsPage.pointRows().last();
+      const lastMonth = runChartsPage.pointRows().nth(-2);
+      const total = async (row: Locator) => Number((await row.getByRole('cell').textContent()).replace(/\D/g, ''));
       await expect(thisMonth.getByRole('rowheader')).toHaveText(`Month to ${today.format('DD-MMM-YYYY')}`);
-      await expect(thisMonth.getByRole('cell')).toHaveText(/^[1-9]\d*$/);
+      expect(await total(thisMonth)).toBeGreaterThan(await total(lastMonth));
     });
   });
 
