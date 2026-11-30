@@ -6,6 +6,6 @@ export function apiAs(playwright: PlaywrightWorkerArgs['playwright'], username: 
   return playwright.request.newContext({
     baseURL: `${process.env.E2E_BASE_URL}/ws/rest/v1/`,
     storageState: { cookies: [], origins: [] },
-    httpCredentials: { username, password: e2eUserPassword },
+    httpCredentials: { username, password: e2eUserPassword() },
   });
 }

@@ -4,7 +4,14 @@ import { type ActRole, actRoles } from './metadata';
 import { type ActUser } from './types';
 import { describeResponse } from './rest-error';
 
-export const e2eUserPassword = 'E2eTestUser123';
+/** The role accounts' password, which global setup draws afresh for each run so no fixed one reaches an instance. */
+export function e2eUserPassword() {
+  const password = process.env.E2E_USER_PASSWORD;
+  if (!password) {
+    throw new Error('E2E_USER_PASSWORD is set by the global setup; run the suite through Playwright');
+  }
+  return password;
+}
 
 // A site administrator with clinics is limited to them, as ACT Core reads actcore.clinics.
 export const e2eUsers: Record<ActRole, ActUser> = {
@@ -42,7 +49,7 @@ export async function ensureUser(api: APIRequestContext, user: ActUser) {
     const res = await api.post('user', {
       data: {
         username: user.username,
-        password: e2eUserPassword,
+        password: e2eUserPassword(),
         roles,
         userProperties,
         person: { names: [{ givenName: 'E2E', familyName: user.familyName }], gender: 'F' },
@@ -57,7 +64,7 @@ export async function ensureUser(api: APIRequestContext, user: ActUser) {
     }
     const res = await api.post(`user/${existing.uuid}`, { data: { roles, userProperties } });
     expect(res.ok(), `updating user ${user.username}: ${await describeResponse(res)}`).toBeTruthy();
-    const password = await api.post(`password/${existing.uuid}`, { data: { newPassword: e2eUserPassword } });
+    const password = await api.post(`password/${existing.uuid}`, { data: { newPassword: e2eUserPassword() } });
     expect(password.ok(), `resetting ${user.username}'s password: ${await describeResponse(password)}`).toBeTruthy();
   }
   await ensureProvider(api, existing.uuid, existing.person.uuid, user.username);

@@ -80,7 +80,7 @@ test.describe('As sa', () => {
       await usersPage.fillNewUser({
         familyName: 'Added',
         username,
-        password: e2eUserPassword,
+        password: e2eUserPassword(),
         role: 'Clinician',
         clinic: e2ePrimaryCareClinic.name,
       });
@@ -113,7 +113,7 @@ test.describe('As sa', () => {
       await usersPage.fillNewUser({
         familyName: 'Refused',
         username,
-        password: e2eUserPassword,
+        password: e2eUserPassword(),
         role: 'Clinician',
         clinic: e2ePrimaryCareClinic.name,
       });
@@ -142,7 +142,7 @@ test.describe('As sa', () => {
       await usersPage.fillNewUser({
         familyName: 'Refused',
         username,
-        password: e2eUserPassword,
+        password: e2eUserPassword(),
         role: 'Clinician',
         clinic: e2ePrimaryCareClinic.name,
       });

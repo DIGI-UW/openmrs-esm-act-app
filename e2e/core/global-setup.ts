@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { request } from '@playwright/test';
 import * as dotenv from 'dotenv';
 import {
@@ -52,6 +53,8 @@ async function ensureSuiteData() {
 }
 
 async function globalSetup() {
+  // Playwright hands environment variables set here to the workers.
+  process.env.E2E_USER_PASSWORD = `E2e${randomBytes(9).toString('hex')}A1`;
   await signIn(
     process.env.E2E_USER_ADMIN_USERNAME,
     process.env.E2E_USER_ADMIN_PASSWORD,
@@ -60,7 +63,7 @@ async function globalSetup() {
   );
   await ensureSuiteData();
   for (const user of Object.values(e2eUsers)) {
-    await signIn(user.username, e2eUserPassword, e2ePrimaryCareClinic.uuid, roleStorageState(user.role));
+    await signIn(user.username, e2eUserPassword(), e2ePrimaryCareClinic.uuid, roleStorageState(user.role));
   }
 }
 
