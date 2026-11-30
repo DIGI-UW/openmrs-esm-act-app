@@ -119,6 +119,14 @@ export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; a
       <h3 className={styles.cardHeading}>
         {t('runChartTitle', '{{metric}}, {{clinic}}', { metric: label, clinic: clinicName })}
       </h3>
+      {scope.primaryCareClinic && scope.cardiacClinic && !limited && (
+        <p className={styles.cardNote} data-testid="run-chart-card-scope">
+          {t(
+            'runChartCardPrimaryCareOnly',
+            "The primary care clinic alone, with every patient it serves; the Dashboard's figures count only patients at both clinics chosen.",
+          )}
+        </p>
+      )}
       {isPast && (
         <p className={styles.cardNote} data-testid="run-chart-card-range">
           {t('runChartsCardToDate', 'The 12 months to {{date}}, the date the figures are as of', {
