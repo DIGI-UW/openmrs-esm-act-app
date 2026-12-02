@@ -23,8 +23,8 @@ describe('useAllDownloads', () => {
     await waitFor(() => expect(result.current.page?.results).toHaveLength(150));
     expect(result.current.page).toMatchObject({ totalCount: 150, from: '2026-11-01', to: null });
     expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2);
-    expect(String(mockOpenmrsFetch.mock.calls[1][0])).toContain('startDate=2026-11-01');
-    expect(String(mockOpenmrsFetch.mock.calls[1][0])).toContain('limit=100');
+    expect(String(mockOpenmrsFetch.mock.calls[0][0])).toContain('startDate=2026-11-01');
+    expect(String(mockOpenmrsFetch.mock.calls[0][0])).toContain('limit=100');
     expect(String(mockOpenmrsFetch.mock.calls[1][0])).toMatch(
       new RegExp(`^${window.location.origin}/.*actcore/download\\?.*startIndex=100`),
     );
@@ -40,7 +40,7 @@ describe('useAllDownloads', () => {
       wrapper: ({ children }) => <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>,
     });
 
-    await waitFor(() => expect(result.current.error?.message).toContain('ACT Core gave 100 of 150 entries'));
+    await waitFor(() => expect(result.current.error?.message).toContain('Read 100 of 150 entries'));
     expect(result.current.page).toBeUndefined();
   });
 });

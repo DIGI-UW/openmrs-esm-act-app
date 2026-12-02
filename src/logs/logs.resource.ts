@@ -71,7 +71,7 @@ export async function allLogPages<T>(url: string): Promise<LogPage<T>> {
   const page = actCorePage<T>((await openmrsFetchAll<T>(url)).data);
   if (page.results.length < page.totalCount) {
     throw new Error(
-      `ACT Core gave ${page.results.length} of ${page.totalCount} entries: this ACT app needs an ACT Core that links its log pages`,
+      `Read ${page.results.length} of ${page.totalCount} entries: the log changed while it was read, or this ACT Core does not link its log pages. Try again.`,
     );
   }
   return page;
