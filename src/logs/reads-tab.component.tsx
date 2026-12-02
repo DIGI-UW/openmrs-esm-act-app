@@ -13,9 +13,9 @@ import {
   sharedQuery,
   useLogPaging,
 } from './log-filters.component';
-import { DetailLine, LogActionCell, LogTable, LogTargetCell, LogUserCell } from './log-table.component';
+import { DetailLine, LogActionCell, logErrorText, LogTable, LogTargetCell, LogUserCell } from './log-table.component';
 import { describeClient, fullTime, logTimeRange } from './log-time';
-import { fetchAllLogs, type LogPage, type ReadEntry, readsUrl, useReads } from './logs.resource';
+import { allLogPages, MAX_LIMIT, type ReadEntry, readsUrl, useReads } from './logs.resource';
 import styles from './logs.scss';
 
 const readsFilterKeys = ['user', 'from', 'to', 'patient'] as const;
@@ -124,10 +124,9 @@ export function ReadsTab({
   ];
   const csvRows = async () =>
     (
-      await fetchAllLogs<ReadEntry>(
-        (p) => readsUrl(query, p),
-        (data) => data as LogPage<ReadEntry>,
-      )
+      await allLogPages<ReadEntry>(readsUrl(query, { startIndex: 0, limit: MAX_LIMIT })).catch((e) => {
+        throw new Error(logErrorText(t, e));
+      })
     ).results.map((entry) => [
       fullTime(entry.from),
       fullTime(entry.to),

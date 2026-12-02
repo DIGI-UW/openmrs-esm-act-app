@@ -1,7 +1,6 @@
 import useSWR from 'swr';
-import { restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
-import { fetchAll } from '../fetch-all';
 
 /** One of the configured RHD flags, and whether it is a risk, an early warning or a data quality flag. */
 export interface RhdFlagList {
@@ -17,9 +16,9 @@ const flagPriorities: Array<RhdFlagList['priority']> = ['risk', 'earlyWarning', 
 
 /** Lists are read as cohorts: the flags themselves are readable only with privileges that run SQL. */
 function searchLists(text: string) {
-  return fetchAll<{ uuid: string; name: string; voided: boolean }>(
+  return openmrsFetchAll<{ uuid: string; name: string; voided: boolean }>(
     `${restBaseUrl}/cohort?q=${encodeURIComponent(text)}&v=custom:(uuid,name,voided)`,
-  ).then((lists) => lists.filter((list) => !list.voided));
+  ).then(({ data }) => data.results.filter((list) => !list.voided));
 }
 
 /** Whether the flag is one of the configured RHD flags: named in names, or else starting with namePrefix. */

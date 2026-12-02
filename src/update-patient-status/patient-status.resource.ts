@@ -1,7 +1,6 @@
 import dayjs from 'dayjs';
 import useSWR from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import { fetchAll } from '../fetch-all';
+import { openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 
 export interface Enrolment {
   uuid: string;
@@ -180,10 +179,10 @@ interface AnswerEncounter {
 
 /** The patient's latest encounter of the type, which keeps the status answers, or null when there is none. */
 export async function latestEncounterOf(patientUuid: string, encounterType: string) {
-  const encounters = await fetchAll<AnswerEncounter>(
+  const { data } = await openmrsFetchAll<AnswerEncounter>(
     `${restBaseUrl}/encounter?patient=${patientUuid}&encounterType=${encounterType}&v=custom:(uuid,encounterDatetime,obs:(uuid,voided,concept:(uuid)))`,
   );
-  return [...encounters].sort((a, b) => b.encounterDatetime.localeCompare(a.encounterDatetime))[0] ?? null;
+  return [...data.results].sort((a, b) => b.encounterDatetime.localeCompare(a.encounterDatetime))[0] ?? null;
 }
 
 /**

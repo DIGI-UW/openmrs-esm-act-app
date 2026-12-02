@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
-import useSWR from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
-import { fetchAll } from '../fetch-all';
 
 type Concepts = Config['prophylaxisUpdate']['concepts'];
 
@@ -193,9 +191,7 @@ export function prescriptionHistoryOf(
 export function usePrescription(patientUuid: string | null, concepts: Concepts) {
   // Keyed under the patient's /encounter, which common-lib revalidates on every save.
   const url = patientUuid ? `${restBaseUrl}/encounter?patient=${patientUuid}&v=${representation}` : null;
-  const { data, error, isLoading } = useSWR<Array<PrescriptionEncounter>, Error>(url, () =>
-    fetchAll<PrescriptionEncounter>(url),
-  );
+  const { data, error, isLoading } = useOpenmrsFetchAll<PrescriptionEncounter>(url);
   const { prescription, history } = useMemo(() => {
     const current = data ? currentPrescriptionOf(data, concepts) : null;
     return { prescription: current, history: data ? prescriptionHistoryOf(data, concepts, current) : null };
