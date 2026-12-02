@@ -119,10 +119,6 @@ export function DetailLine({ label, children }: { label: string; children: React
   );
 }
 
-/**
- * Every tab's table: ACT 2.0's Time, User, Action, Target, newest first, with each entry's detail behind the
- * expand control, and a page of the server's rows at a time.
- */
 /** Why a log could not be read, for the person reading it. */
 export const logErrorText = (t: TFunction, error: unknown) =>
   error instanceof LogReadShort
@@ -133,6 +129,10 @@ export const logErrorText = (t: TFunction, error: unknown) =>
       )
     : restErrorMessage(error as Error);
 
+/**
+ * Every tab's table: ACT 2.0's Time, User, Action, Target, newest first, with each entry's detail behind the
+ * expand control, and a page of the server's rows at a time.
+ */
 export function LogTable({
   label,
   columns = [],
