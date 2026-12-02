@@ -542,7 +542,7 @@ describe('chart pages by role', () => {
     expect(await screen.findByRole('link', { name: /INR reviews/ })).toBeInTheDocument();
   });
 
-  it("opens the INR editor from the card's reading and from a row of the INR reviews page, never the stock form", async () => {
+  it("opens the saved INR Monitoring in the INR window from the card's reading and from a row of the INR reviews page", async () => {
     serve({
       consultations: [consultation('new', '2026-04-01', [warfarinGroup()])],
       inr: [inrEncounter('a', '2026-07-27', 1.6, '2026-08-24'), inrEncounter('b', '2026-08-24', 2.1, '2026-09-21')],
@@ -550,20 +550,15 @@ describe('chart pages by role', () => {
 
     const { unmount } = renderIn(<InrReviews patientUuid="winnie" />);
     await userEvent.click(await screen.findByRole('button', { name: /^Edit INR of .*Jul/ }));
-    expect(launchWorkspace2).toHaveBeenLastCalledWith('act-inr-edit-workspace', {
-      encounterUuid: 'a',
-      groupUuid: 'a-group',
-    });
+    expect(openForm).toHaveBeenLastCalledWith(config.inrReviews.form, undefined, 'a');
     unmount();
 
     renderIn(<InrCard patientUuid="winnie" />);
     await showReadings();
     await userEvent.click(await screen.findByRole('button', { name: /^Edit INR of .*Aug/ }));
-    expect(launchWorkspace2).toHaveBeenLastCalledWith('act-inr-edit-workspace', {
-      encounterUuid: 'b',
-      groupUuid: 'b-group',
-    });
-    expect(openForm).not.toHaveBeenCalled();
+    expect(openForm).toHaveBeenLastCalledWith(config.inrReviews.form, undefined, 'b');
+    expect(useOpenFormInVisit).toHaveBeenCalledWith('winnie', launchInInrWindow);
+    expect(launchWorkspace2).not.toHaveBeenCalled();
   });
 
   it('records a new INR through the INR Monitoring form, launched in the INR window', async () => {
