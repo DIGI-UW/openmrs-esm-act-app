@@ -5,7 +5,7 @@ import { openmrsFetch, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 
 afterEach(cleanup);
 
-// The real hook fetches through esm-api's own openmrsFetch, which no test can mock: page it through the mocked one.
+// The framework mock keeps the real hook's own openmrsFetch; give it the mocked one, as its openmrsFetchAll mock does.
 beforeEach(() => {
   const real = vi.mocked(useOpenmrsFetchAll).getMockImplementation();
   vi.mocked(useOpenmrsFetchAll).mockImplementation((url, options = {}) =>

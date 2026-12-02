@@ -8,6 +8,7 @@ import { signInWith } from '../access/sign-in.test-helper';
 import { downloadCsv } from '../table-filters/csv';
 import Logs from './logs.component';
 import { activityDetails, activityEntries, downloadEntries, now, readEntries, signInEntries } from './logs.fixture';
+import { pagedResponse } from '../paged-response.test-helper';
 
 vi.mock('../table-filters/csv', () => ({ downloadCsv: vi.fn() }));
 
@@ -22,10 +23,11 @@ function backend(overrides: Record<string, unknown> = {}) {
   const calls: Array<Call> = [];
   mockOpenmrsFetch.mockImplementation((async (url: string, init?: { method?: string; body?: unknown }) => {
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body });
-    const path = url.replace('/ws/rest/v1', '');
+    const path = url.replace(/^https?:\/\/[^/]+/, '').replace('/ws/rest/v1', '');
     const match = Object.keys(overrides).find((prefix) => path.startsWith(prefix));
     if (match) {
-      const answer = overrides[match];
+      const given = overrides[match];
+      const answer = typeof given === 'function' ? given(url) : given;
       if (answer instanceof Error) {
         throw answer;
       }
@@ -382,7 +384,10 @@ describe('Logs', () => {
 
     it('downloads every page of the filtered activity as CSV, recorded as a Logs download first', async () => {
       const calls = backend({
-        '/actcore/activity?': { results: activityEntries, totalCount: activityEntries.length },
+        '/actcore/activity?': (url: string) => ({
+          ...pagedResponse(url, activityEntries, 3),
+          totalCount: activityEntries.length,
+        }),
       });
       await signInWith(BOTH);
       renderPage();
@@ -406,6 +411,9 @@ describe('Logs', () => {
       });
       expect(calls.map((call) => call.url)).toContain(
         '/ws/rest/v1/actcore/activity?username=clinician&startIndex=0&limit=100',
+      );
+      expect(calls.some((call) => /actcore\/activity\?username=clinician&startIndex=3&limit=100$/.test(call.url))).toBe(
+        true,
       );
       expect(vi.mocked(downloadCsv).mock.lastCall?.[2]).toHaveLength(5);
       expect(vi.mocked(downloadCsv).mock.lastCall?.[2][0]).toEqual([

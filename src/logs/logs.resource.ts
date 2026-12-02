@@ -63,24 +63,18 @@ const actCorePage = <T>(data: unknown): LogPage<T> => {
   return { results: page.results, totalCount: page.totalCount ?? page.results.length, from: page.from, to: page.to };
 };
 
-/** Every page of a log, fetched in turn from the first, with the window the first page names. */
-export async function fetchAllLogs<T>(
-  urlFor: (paging: Paging) => string,
-  read: (data: unknown) => LogPage<T>,
-): Promise<LogPage<T>> {
-  const all: Array<T> = [];
-  let total = Infinity;
-  let window: Pick<LogPage<T>, 'from' | 'to'> = {};
-  while (all.length < total) {
-    const page = read((await openmrsFetch<unknown>(urlFor({ startIndex: all.length, limit: MAX_LIMIT }))).data);
-    all.push(...page.results);
-    total = page.totalCount;
-    window = { from: page.from, to: page.to };
-    if (!page.results.length) {
-      break;
-    }
+/**
+ * Every entry of an ACT Core log, following the next link of each page, with the count and window the first page
+ * names. Refuses a log whose pages its ACT Core does not link, rather than giving its first page as the whole log.
+ */
+export async function allLogPages<T>(url: string): Promise<LogPage<T>> {
+  const page = actCorePage<T>((await openmrsFetchAll<T>(url)).data);
+  if (page.results.length < page.totalCount) {
+    throw new Error(
+      `ACT Core gave ${page.results.length} of ${page.totalCount} entries: this ACT app needs an ACT Core that links its log pages`,
+    );
   }
-  return { results: all, totalCount: all.length, ...window };
+  return page;
 }
 
 export type ActivityKind =
@@ -239,7 +233,8 @@ export function useAllDownloads(query: DownloadsQuery) {
   const key = downloadsUrl(query, { startIndex: 0, limit: MAX_LIMIT });
   const { data, error, isLoading } = useSWR<LogPage<DownloadLogEntry>, Error>(
     key,
-    async () => actCorePage<DownloadLogEntry>((await openmrsFetchAll<DownloadLogEntry>(key)).data),
+    // The hook gives rows alone; the tab also needs the count and window of the first page.
+    () => allLogPages<DownloadLogEntry>(key),
     { keepPreviousData: true },
   );
   return { page: data, error, isLoading };
@@ -296,6 +291,23 @@ export const signInsPage = (data: unknown): LogPage<SignInEntry> => {
     totalCount: page.totalLogs,
   };
 };
+
+/** Every sign-in event, page by page: the audit log module serves them without next links. */
+export async function fetchAllSignIns(query: SignInsQuery): Promise<Array<SignInEntry>> {
+  const all: Array<SignInEntry> = [];
+  let total = Infinity;
+  while (all.length < total) {
+    const page = signInsPage(
+      (await openmrsFetch<unknown>(signInsUrl(query, { startIndex: all.length, limit: MAX_LIMIT }))).data,
+    );
+    all.push(...page.results);
+    total = page.totalCount;
+    if (!page.results.length) {
+      break;
+    }
+  }
+  return all;
+}
 
 export const useSignIns = (query: SignInsQuery, paging: Paging, enabled = true) =>
   usePage<SignInEntry>(enabled ? signInsUrl(query, paging) : null, signInsPage);

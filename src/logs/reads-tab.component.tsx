@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { TextInput } from '@carbon/react';
-import { ConfigurableLink, openmrsFetchAll, useConfig } from '@openmrs/esm-framework';
+import { ConfigurableLink, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
 import {
@@ -15,7 +15,7 @@ import {
 } from './log-filters.component';
 import { DetailLine, LogActionCell, LogTable, LogTargetCell, LogUserCell } from './log-table.component';
 import { describeClient, fullTime, logTimeRange } from './log-time';
-import { MAX_LIMIT, type ReadEntry, readsUrl, useReads } from './logs.resource';
+import { allLogPages, MAX_LIMIT, type ReadEntry, readsUrl, useReads } from './logs.resource';
 import styles from './logs.scss';
 
 const readsFilterKeys = ['user', 'from', 'to', 'patient'] as const;
@@ -123,18 +123,16 @@ export function ReadsTab({
     t('reads', 'Reads'),
   ];
   const csvRows = async () =>
-    (await openmrsFetchAll<ReadEntry>(readsUrl(query, { startIndex: 0, limit: MAX_LIMIT }))).data.results.map(
-      (entry) => [
-        fullTime(entry.from),
-        fullTime(entry.to),
-        entry.user.username ?? '',
-        entry.patient ? t('openedTheChart', 'Opened the chart') : (entry.reads[0]?.description ?? ''),
-        entry.patient
-          ? [entry.patient.display, entry.patient.actId].filter(Boolean).join(' ')
-          : (entry.reads[0]?.entity ?? ''),
-        String(entry.count),
-      ],
-    );
+    (await allLogPages<ReadEntry>(readsUrl(query, { startIndex: 0, limit: MAX_LIMIT }))).results.map((entry) => [
+      fullTime(entry.from),
+      fullTime(entry.to),
+      entry.user.username ?? '',
+      entry.patient ? t('openedTheChart', 'Opened the chart') : (entry.reads[0]?.description ?? ''),
+      entry.patient
+        ? [entry.patient.display, entry.patient.actId].filter(Boolean).join(' ')
+        : (entry.reads[0]?.entity ?? ''),
+      String(entry.count),
+    ]);
 
   return (
     <div className={styles.tab}>

@@ -23,8 +23,24 @@ describe('useAllDownloads', () => {
     await waitFor(() => expect(result.current.page?.results).toHaveLength(150));
     expect(result.current.page).toMatchObject({ totalCount: 150, from: '2026-11-01', to: null });
     expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2);
+    expect(String(mockOpenmrsFetch.mock.calls[1][0])).toContain('startDate=2026-11-01');
+    expect(String(mockOpenmrsFetch.mock.calls[1][0])).toContain('limit=100');
     expect(String(mockOpenmrsFetch.mock.calls[1][0])).toMatch(
       new RegExp(`^${window.location.origin}/.*actcore/download\\?.*startIndex=100`),
     );
+  });
+
+  it('refuses a log whose ACT Core does not link its pages, rather than giving its first page as the whole log', async () => {
+    mockOpenmrsFetch.mockImplementation((() =>
+      Promise.resolve({
+        data: { results: Array.from({ length: 100 }, (_, id) => ({ id })), totalCount: 150 },
+      })) as never);
+
+    const { result } = renderHook(() => useAllDownloads({ startDate: '2026-10-01' }), {
+      wrapper: ({ children }) => <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>,
+    });
+
+    await waitFor(() => expect(result.current.error?.message).toContain('ACT Core gave 100 of 150 entries'));
+    expect(result.current.page).toBeUndefined();
   });
 });
