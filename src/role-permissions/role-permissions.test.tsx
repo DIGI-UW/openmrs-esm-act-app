@@ -108,7 +108,8 @@ describe('Role permissions', () => {
     renderPage();
 
     await screen.findByRole('heading', { name: 'Role permissions' });
-    const header = await screen.findAllByRole('columnheader');
+    await screen.findAllByTestId('act-role-row');
+    const header = screen.getAllByRole('columnheader');
     expect(header.map((cell) => cell.textContent)).toEqual([
       'Role',
       'ExportsDownload ACT lists as CSV',
