@@ -1,8 +1,7 @@
-import useSWR from 'swr';
+import { useMemo } from 'react';
 import dayjs from 'dayjs';
-import { useConfig } from '@openmrs/esm-framework';
+import { useConfig, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
-import { fetchAll } from '../fetch-all';
 import { answersTo, type PatientEncounter, patientEncountersUrl } from '../patient-encounters';
 
 export interface BpgInjection {
@@ -38,10 +37,10 @@ export function useBpgInjections(patientUuid: string) {
   const { prophylaxisPage } = useConfig<Config>();
   const { concepts } = prophylaxisPage;
   const url = patientEncountersUrl(patientUuid, prophylaxisPage.bpgEncounterType, representation);
-  const { data, error, isLoading } = useSWR<Array<BpgInjection>, Error>(url, async () => {
-    const encounters = await fetchAll<PatientEncounter>(url);
+  const { data, error, isLoading } = useOpenmrsFetchAll<PatientEncounter>(url);
+  const injections = useMemo(() => {
     // The BPG form records no Date of Injection when BPG is withheld, so that visit is not an injection.
-    const injections = encounters
+    const found = (data ?? [])
       .filter((encounter) => answersTo(encounter, concepts.injectionDate).length)
       .map((encounter): BpgInjection => {
         const [date] = answersTo(encounter, concepts.injectionDate);
@@ -56,9 +55,9 @@ export function useBpgInjections(patientUuid: string) {
           lateReasons: answersTo(encounter, concepts.lateReason).map((o) => (o.value as { display: string }).display),
         };
       });
-    return injections.sort((a, b) => b.day.localeCompare(a.day));
-  });
-  return { injections: data ?? [], error, isLoading };
+    return found.sort((a, b) => b.day.localeCompare(a.day));
+  }, [data, concepts]);
+  return { injections, error, isLoading };
 }
 
 /** The patient's Oral Adherence reports, latest estimate date first; a null patient fetches nothing. */
@@ -66,9 +65,7 @@ export function useOralEntries(patientUuid: string | null) {
   const { prophylaxisPage } = useConfig<Config>();
   const { concepts } = prophylaxisPage;
   const url = patientEncountersUrl(patientUuid, prophylaxisPage.oralEncounterType, representation);
-  const { data, error, isLoading } = useSWR<Array<PatientEncounter>, Error>(patientUuid ? url : null, () =>
-    fetchAll<PatientEncounter>(url),
-  );
+  const { data, error, isLoading } = useOpenmrsFetchAll<PatientEncounter>(patientUuid ? url : null);
   const number = (encounter: PatientEncounter, concept: string) => {
     const [obs] = answersTo(encounter, concept);
     return obs == null ? null : Number(obs.value);

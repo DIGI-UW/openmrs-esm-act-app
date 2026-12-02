@@ -5,12 +5,12 @@ import {
   openmrsFetch,
   restBaseUrl,
   useConfig,
+  useOpenmrsFetchAll,
   userHasAccess,
   useSession,
 } from '@openmrs/esm-framework';
 import { CLINICS_PROPERTY, parseClinics } from '../clinic-limit';
 import { type Config } from '../config-schema';
-import { fetchAll } from '../fetch-all';
 import { useClinics } from '../programme-report/clinics.resource';
 
 export interface ActUser {
@@ -36,8 +36,8 @@ const userRep =
  * the users of its clinics, so the server returns only those.
  */
 export function useUsers() {
-  const { data, error, isLoading, mutate } = useSWR<Array<ActUser>, Error>(['act-users'], () =>
-    fetchAll<ActUser>(`${restBaseUrl}/user?v=${userRep}&includeAll=true`),
+  const { data, error, isLoading, mutate } = useOpenmrsFetchAll<ActUser>(
+    `${restBaseUrl}/user?v=${userRep}&includeAll=true`,
   );
   return { users: data ?? [], error, isLoading, mutate };
 }

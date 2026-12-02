@@ -5,6 +5,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import routes from '../routes.json';
 import { useReportDataset } from './report-dataset.resource';
+import { pagedResponse } from '../paged-response.test-helper';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
@@ -75,8 +76,7 @@ describe('useReportDataset', () => {
       if (!url.includes('/reportDefinition')) {
         return evaluated(rows);
       }
-      const start = Number(new URL(url, 'http://host').searchParams.get('startIndex'));
-      return { results: hits.slice(start, start + 50), totalCount: hits.length };
+      return pagedResponse(url, hits, 50);
     });
 
     const { result } = renderDataset('Procedural Waiting List');

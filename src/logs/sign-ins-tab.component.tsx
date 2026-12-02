@@ -8,14 +8,7 @@ import { DownloadCsvButton } from '../table-filters/download-csv-button.componen
 import { LogFilterBar, type LogFilters, setFilters, sharedQuery, useLogPaging } from './log-filters.component';
 import { DetailLine, LogActionCell, LogTable, LogUserCell, type TagType } from './log-table.component';
 import { describeBrowser, describeClient, describeSignInDetails, fullTime, logTime } from './log-time';
-import {
-  fetchAllLogs,
-  type SignInEntry,
-  type SignInEventType,
-  signInsPage,
-  signInsUrl,
-  useSignIns,
-} from './logs.resource';
+import { fetchAllSignIns, type SignInEntry, type SignInEventType, useSignIns } from './logs.resource';
 import styles from './logs.scss';
 
 const signInsFilterKeys = ['user', 'from', 'to'] as const;
@@ -123,7 +116,7 @@ export function SignInsTab({
     t('ipAddress', 'IP address'),
   ];
   const csvRows = async () =>
-    (await fetchAllLogs<SignInEntry>((p) => signInsUrl(query, p), signInsPage)).results.map((entry) => [
+    (await fetchAllSignIns(query)).map((entry) => [
       fullTime(entry.eventTime),
       entry.username ?? '',
       labels[entry.eventType] ?? entry.eventType,

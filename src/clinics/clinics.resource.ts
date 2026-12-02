@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
-import useSWR from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
-import { fetchAll } from '../fetch-all';
 
 interface Location {
   uuid: string;
@@ -33,7 +31,7 @@ const locationsUrl = `${restBaseUrl}/location?includeAll=true&v=custom:(uuid,nam
 
 /** A clinic's type is the first part of its description, as the distro seeds it and saveClinic writes it. */
 export function useClinics(levels: Levels) {
-  const { data, error, isLoading, mutate } = useSWR<Array<Location>, Error>(locationsUrl, fetchAll);
+  const { data, error, isLoading, mutate } = useOpenmrsFetchAll<Location>(locationsUrl);
   const clinics = useMemo(
     () =>
       (data ?? [])
@@ -51,12 +49,12 @@ export function useClinics(levels: Levels) {
 /** Every location tag's uuid by its name, as a location is saved with its tags' uuids. */
 export function useLocationTags() {
   const url = `${restBaseUrl}/locationtag?v=custom:(uuid,display)`;
-  const { data, error } = useSWR<Record<string, string>, Error>(url, async () =>
-    Object.fromEntries(
-      (await fetchAll<{ uuid: string; display: string }>(url)).map(({ uuid, display }) => [display, uuid]),
-    ),
+  const { data, error } = useOpenmrsFetchAll<{ uuid: string; display: string }>(url);
+  const tagUuids = useMemo(
+    () => (data ? Object.fromEntries(data.map(({ uuid, display }) => [display, uuid])) : undefined),
+    [data],
   );
-  return { tagUuids: data, error };
+  return { tagUuids, error };
 }
 
 /** Configured location tags the server does not have; OpenMRS answers a save naming one with a server error. */

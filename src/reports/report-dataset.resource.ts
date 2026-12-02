@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 import { limitRows, useClinicLimit } from '../clinic-limit';
 import { isUuid } from '../uuid';
-import { fetchAll } from '../fetch-all';
 
 export interface ReportColumn {
   name: string;
@@ -19,10 +18,10 @@ interface EvaluatedReport {
 
 /** reportDefinition?q matches names containing the text, so the exact name is picked from its hits. */
 async function findReportUuid(name: string) {
-  const definitions = await fetchAll<{ uuid: string; name: string }>(
+  const { data } = await openmrsFetchAll<{ uuid: string; name: string }>(
     `${restBaseUrl}/reportingrest/reportDefinition?q=${encodeURIComponent(name)}&v=custom:(uuid,name)`,
   );
-  const report = definitions.find((definition) => definition.name === name);
+  const report = data.results.find((definition) => definition.name === name);
   if (!report) {
     throw new Error(`No report is named "${name}"`);
   }

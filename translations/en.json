@@ -496,6 +496,7 @@
   "listColumns_other": "{{list}}, {{count}} columns",
   "loading": "Loading...",
   "log": "Log",
+  "logReadShort": "Read {{read}} of {{total}} entries: the log changed while it was read, or this ACT Core does not link its log pages.",
   "logs": "Logs",
   "logTimeRange": "{{start}} to {{end}}",
   "logToday": "Today, {{time}}",

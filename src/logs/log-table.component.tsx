@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   DataTableSkeleton,
@@ -18,7 +19,7 @@ import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
 import { restErrorMessage } from '../rest-error-message';
 import { FilterEmptyState, TableEmptyState } from '../table-filters/empty-state.component';
 import { usePaginationText } from '../table-filters/pagination-text';
-import { type LogUser, PAGE_SIZES, type Paging } from './logs.resource';
+import { LogReadShort, type LogUser, PAGE_SIZES, type Paging } from './logs.resource';
 import styles from './logs.scss';
 
 /** Carbon's tag colours, as the tabs colour their kinds. */
@@ -118,6 +119,16 @@ export function DetailLine({ label, children }: { label: string; children: React
   );
 }
 
+/** Why a log could not be read, for the person reading it. */
+export const logErrorText = (t: TFunction, error: unknown) =>
+  error instanceof LogReadShort
+    ? t(
+        'logReadShort',
+        'Read {{read}} of {{total}} entries: the log changed while it was read, or this ACT Core does not link its log pages.',
+        { read: error.read, total: error.total },
+      )
+    : restErrorMessage(error as Error);
+
 /**
  * Every tab's table: ACT 2.0's Time, User, Action, Target, newest first, with each entry's detail behind the
  * expand control, and a page of the server's rows at a time.
@@ -148,7 +159,7 @@ export function LogTable({
         lowContrast
         hideCloseButton
         title={t('couldNotLoadLog', 'Could not load the log')}
-        subtitle={restErrorMessage(error)}
+        subtitle={logErrorText(t, error)}
       />
     );
   }
