@@ -594,7 +594,7 @@ export const configSchema = {
     form: {
       _type: Type.UUID,
       _default: 'fe4848b2-a0b4-329f-a6a3-6ffc298e09a9',
-      _description: 'The RHD INR Monitoring form, which Record INR opens.',
+      _description: 'The RHD INR Monitoring form, which Record INR opens, and Edit opens with a saved record.',
     },
     concepts: {
       _type: Type.Object,
@@ -610,20 +610,6 @@ export const configSchema = {
       },
       _description:
         "The INR form's questions: Indication, INR Target, the INR Value group with its Date Tested, INR Value, Dose Change and New Anticoagulant Dose, and Next INR Date.",
-    },
-    answers: {
-      _type: Type.Object,
-      _default: {
-        yes: '1065AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-        no: '1066AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-        targets: [
-          { label: '1.5-2.5', uuid: '2822a113-1cd3-510e-b5bf-95b9279b1a4f' },
-          { label: '2.0-3.0', uuid: 'd894d89a-04bd-5fc0-91a0-5dc3ddd8802b' },
-          { label: '2.5-3.5', uuid: 'ea841a3a-f9cb-5761-aac6-939ffb158d94' },
-        ],
-      },
-      _description:
-        "The INR form's answers the INR editor offers: Yes and No for Dose Change, and the INR Target ranges with their labels. These uuids are copied from distro/configuration/ampathforms/rhd_inr_monitoring.json and must be kept in step with it.",
     },
   },
   contactCard: {
@@ -1202,7 +1188,6 @@ export interface Config {
       'target' | 'group' | 'dateTested' | 'value' | 'newDose' | 'nextInr' | 'doseChange' | 'indication',
       string
     >;
-    answers: { yes: string; no: string; targets: Array<{ label: string; uuid: string }> };
   };
   contactCard: { attributeTypes: Record<'phone' | 'phoneOwner' | 'primaryCareClinic' | 'cardiacClinic', string> };
   clinicianPrivilege: string;

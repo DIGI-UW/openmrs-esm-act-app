@@ -18,7 +18,6 @@ import {
   ErrorState,
   formatDate,
   isDesktop,
-  launchWorkspace2,
   useConfig,
   useLayoutType,
   userHasAccess,
@@ -47,10 +46,7 @@ export function useRecordInr(patientUuid: string) {
   return may
     ? {
         record: () => open(inrReviews.form),
-        edit: mayEdit
-          ? (encounterUuid: string, groupUuid: string | null) =>
-              launchWorkspace2('act-inr-edit-workspace', { encounterUuid, groupUuid })
-          : null,
+        edit: mayEdit ? (encounterUuid: string) => open(inrReviews.form, undefined, encounterUuid) : null,
         isOpening,
       }
     : null;
@@ -156,7 +152,8 @@ export default function InrReviews({ patientUuid }: { patientUuid: string }) {
                     <TableCell>
                       <EditButton
                         label={t('editInr', 'Edit INR of {{date}}', { date: day(review.date) })}
-                        onClick={() => record.edit(review.encounterUuid, review.groupUuid)}
+                        disabled={record.isOpening}
+                        onClick={() => record.edit(review.encounterUuid)}
                       />
                     </TableCell>
                   )}

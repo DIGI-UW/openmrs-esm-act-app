@@ -125,8 +125,6 @@ export const proceduralRecommendationsCard = getAsyncLifecycle(
   options,
 );
 
-export const inrEditWorkspace = getAsyncLifecycle(() => import('./inr/inr-edit.workspace'), options);
-
 export const clinicsBanner = getAsyncLifecycle(() => import('./contact/clinics-banner.component'), options);
 
 export const medicationsCard = getAsyncLifecycle(() => import('./medications/medications-card.component'), options);
