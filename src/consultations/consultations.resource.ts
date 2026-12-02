@@ -1,8 +1,6 @@
-import useSWR from 'swr';
 import dayjs from 'dayjs';
-import { parseDate, restBaseUrl, useConfig } from '@openmrs/esm-framework';
+import { openmrsFetchAll, parseDate, restBaseUrl, useConfig, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
-import { fetchAll } from '../fetch-all';
 
 /** An answer with its question, and the answers grouped under it. */
 export interface GroupedObs {
@@ -43,12 +41,12 @@ const encountersUrl = (patientUuid: string, encounterType: string) =>
 
 /** Every encounter of one type for a patient, with each answer group's members, outside a component. */
 export const fetchChartEncounters = (patientUuid: string, encounterType: string) =>
-  fetchAll<ChartEncounter>(encountersUrl(patientUuid, encounterType));
+  openmrsFetchAll<ChartEncounter>(encountersUrl(patientUuid, encounterType)).then(({ data }) => data.results);
 
 /** A patient's encounters of one type, newest first, with each answer group's members. */
 export function useChartEncounters(patientUuid: string | null, encounterType: string) {
   const url = patientUuid ? encountersUrl(patientUuid, encounterType) : null;
-  const { data, error, isLoading } = useSWR<Array<ChartEncounter>, Error>(url, () => fetchAll<ChartEncounter>(url));
+  const { data, error, isLoading } = useOpenmrsFetchAll<ChartEncounter>(url);
   const encounters = [...(data ?? [])].sort(
     (a, b) => parseDate(b.encounterDatetime).getTime() - parseDate(a.encounterDatetime).getTime(),
   );

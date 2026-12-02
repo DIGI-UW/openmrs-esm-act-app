@@ -1,5 +1,6 @@
 import { expect, vi } from 'vitest';
 import { openmrsFetch } from '@openmrs/esm-framework';
+import { pagedResponse } from '../paged-response.test-helper';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
@@ -110,8 +111,7 @@ export function backend(fails?: string, clinics = locations) {
     }
     if (url.includes('/location?')) {
       expect(url).toContain('includeAll=true');
-      const start = Number(new URLSearchParams(url.split('?')[1]).get('startIndex') ?? 0);
-      return { data: { results: clinics.slice(start, start + 4), totalCount: clinics.length } };
+      return { data: pagedResponse(url, clinics, 4) };
     }
     return { data: {} };
   }) as never);

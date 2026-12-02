@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import useSWR from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 import { type DownloadLogEntry } from '../download/download.resource';
 import { parseAuditTime } from './log-time';
 
@@ -239,7 +239,7 @@ export function useAllDownloads(query: DownloadsQuery) {
   const key = downloadsUrl(query, { startIndex: 0, limit: MAX_LIMIT });
   const { data, error, isLoading } = useSWR<LogPage<DownloadLogEntry>, Error>(
     key,
-    () => fetchAllLogs<DownloadLogEntry>((paging) => downloadsUrl(query, paging), actCorePage),
+    async () => actCorePage<DownloadLogEntry>((await openmrsFetchAll<DownloadLogEntry>(key)).data),
     { keepPreviousData: true },
   );
   return { page: data, error, isLoading };

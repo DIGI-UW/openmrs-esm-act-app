@@ -1,7 +1,6 @@
 import useSWR from 'swr';
-import { restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 import { useClinicLimit } from '../clinic-limit';
-import { fetchAll } from '../fetch-all';
 
 export interface Clinic {
   uuid: string;
@@ -22,7 +21,9 @@ export function useClinicList(tags: Array<string>) {
   const { data, error } = useSWR(['act-clinics', ...tags], async () => {
     const lists = await Promise.all(
       tags.map((tag) =>
-        fetchAll<Clinic>(`${restBaseUrl}/location?tag=${encodeURIComponent(tag)}&v=custom:(uuid,display)`),
+        openmrsFetchAll<Clinic>(`${restBaseUrl}/location?tag=${encodeURIComponent(tag)}&v=custom:(uuid,display)`).then(
+          ({ data }) => data.results,
+        ),
       ),
     );
     const byUuid = new Map(lists.flat().map((clinic) => [clinic.uuid, clinic]));

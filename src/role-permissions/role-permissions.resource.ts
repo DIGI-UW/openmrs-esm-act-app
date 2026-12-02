@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
-import useSWR from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import { fetchAll } from '../fetch-all';
+import { openmrsFetch, restBaseUrl, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 
 export interface Role {
   uuid: string;
@@ -19,7 +17,7 @@ const rolesUrl = `${restBaseUrl}/role?v=custom:(uuid,display,description,privile
 const byName = (a: Role, b: Role) => a.display.localeCompare(b.display);
 
 export function useActRoles() {
-  const { data, error, isLoading, mutate } = useSWR<Array<Role>, Error>(rolesUrl, fetchAll);
+  const { data, error, isLoading, mutate } = useOpenmrsFetchAll<Role>(rolesUrl);
   const roles = useMemo(
     () => (data ?? []).filter(({ display }) => display.startsWith(ROLE_PREFIX)).sort(byName),
     [data],

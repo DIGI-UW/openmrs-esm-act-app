@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineLoading, InlineNotification, Select, SelectItem, Tag } from '@carbon/react';
-import { ConfigurableLink, useConfig } from '@openmrs/esm-framework';
+import { ConfigurableLink, openmrsFetchAll, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useDownloadForms } from '../download/download.resource';
 import { patientChartUrl } from '../patient-chart-url';
@@ -21,8 +21,7 @@ import {
   type ActivityEntry,
   type ActivityKind,
   activityUrl,
-  fetchAllLogs,
-  type LogPage,
+  MAX_LIMIT,
   useActivity,
   useActivityDetail,
 } from './logs.resource';
@@ -208,18 +207,15 @@ export function ActivityTab({
     t('target', 'Target'),
   ];
   const csvRows = async () =>
-    (
-      await fetchAllLogs<ActivityEntry>(
-        (p) => activityUrl(query, p),
-        (data) => data as LogPage<ActivityEntry>,
-      )
-    ).results.map((entry) => [
-      fullTime(entry.time),
-      entry.user?.username ?? '',
-      entry.action,
-      entry.summary ?? '',
-      [entry.target?.display, entry.target?.actId].filter(Boolean).join(' '),
-    ]);
+    (await openmrsFetchAll<ActivityEntry>(activityUrl(query, { startIndex: 0, limit: MAX_LIMIT }))).data.results.map(
+      (entry) => [
+        fullTime(entry.time),
+        entry.user?.username ?? '',
+        entry.action,
+        entry.summary ?? '',
+        [entry.target?.display, entry.target?.actId].filter(Boolean).join(' '),
+      ],
+    );
 
   return (
     <div className={styles.tab}>

@@ -1,7 +1,5 @@
-import useSWR from 'swr';
-import { parseDate, useConfig } from '@openmrs/esm-framework';
+import { parseDate, useConfig, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import { type Config, type EchoField } from '../config-schema';
-import { fetchAll } from '../fetch-all';
 import { answersTo, type PatientEncounter, patientEncountersUrl } from '../patient-encounters';
 
 export type Echocardiogram = { uuid: string; date: Date; otherFindings: Array<Finding> } & Partial<
@@ -30,7 +28,7 @@ const answerText = (value: unknown) =>
 export function useEchocardiograms(patientUuid: string) {
   const { cardiacTests } = useConfig<Config>();
   const url = patientEncountersUrl(patientUuid, cardiacTests.echoEncounterType, representation);
-  const { data, error, isLoading } = useSWR<Array<PatientEncounter>, Error>(url, () => fetchAll<PatientEncounter>(url));
+  const { data, error, isLoading } = useOpenmrsFetchAll<PatientEncounter>(url);
   const fields = Object.entries(cardiacTests.concepts) as Array<[EchoField, string]>;
   const echocardiograms = (data ?? [])
     .map((encounter): Echocardiogram => {
@@ -58,7 +56,7 @@ export function useElectrocardiograms(patientUuid: string) {
   const { cardiacTests } = useConfig<Config>();
   const { ecgConcepts } = cardiacTests;
   const url = patientEncountersUrl(patientUuid, cardiacTests.ecgEncounterType, representation);
-  const { data, error, isLoading } = useSWR<Array<PatientEncounter>, Error>(url, () => fetchAll<PatientEncounter>(url));
+  const { data, error, isLoading } = useOpenmrsFetchAll<PatientEncounter>(url);
   const electrocardiograms = (data ?? [])
     .map((encounter): Electrocardiogram => {
       const [date] = answersTo(encounter, ecgConcepts.date);

@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { openmrsFetch, useSession } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import RolePermissions from './role-permissions.component';
+import { pagedResponse } from '../paged-response.test-helper';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
@@ -61,8 +62,7 @@ function backend(fails?: string, all: Array<ReturnType<typeof role>> = roles) {
       return { data: {} };
     }
     if (url.includes('/role?')) {
-      const start = Number(new URLSearchParams(url.split('?')[1]).get('startIndex') ?? 0);
-      return { data: { results: all.slice(start, start + 4), totalCount: all.length } };
+      return { data: pagedResponse(url, all, 4) };
     }
     return { data: {} };
   }) as never);
