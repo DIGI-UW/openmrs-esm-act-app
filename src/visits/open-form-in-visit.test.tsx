@@ -159,6 +159,23 @@ describe('useOpenFormInVisit', () => {
     );
   });
 
+  it('opens a saved record for editing through the launcher given', async () => {
+    const launchChildWorkspace = vi.fn();
+    const { result } = renderHook(() => useOpenFormInVisit('winnie', launchChildWorkspace));
+
+    await act(() => result.current.open(bpgForm.uuid, undefined, 'saved-delivery'));
+
+    expect(openedForms()).toEqual([]);
+    expect(launchChildWorkspace).toHaveBeenCalledWith(
+      'patient-form-entry-workspace',
+      expect.objectContaining({
+        form: bpgForm,
+        encounterUuid: 'saved-delivery',
+        additionalProps: expect.objectContaining({ mode: 'edit' }),
+      }),
+    );
+  });
+
   it('scrolls the opened form to the question for a concept when given one', async () => {
     chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     vi.mocked(focusFormQuestion).mockResolvedValue(undefined);

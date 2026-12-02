@@ -157,6 +157,7 @@ export default function InrCard({ patientUuid }: { patientUuid: string }) {
                           <TableCell>
                             <EditButton
                               label={t('editInr', 'Edit INR of {{date}}', { date: day(review.date) })}
+                              disabled={record.isOpening}
                               onClick={() => record.edit(review.encounterUuid)}
                             />
                           </TableCell>

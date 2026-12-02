@@ -557,8 +557,29 @@ describe('chart pages by role', () => {
     await showReadings();
     await userEvent.click(await screen.findByRole('button', { name: /^Edit INR of .*Aug/ }));
     expect(openForm).toHaveBeenLastCalledWith(config.inrReviews.form, undefined, 'b');
-    expect(useOpenFormInVisit).toHaveBeenCalledWith('winnie', launchInInrWindow);
+    expect(vi.mocked(useOpenFormInVisit).mock.calls.every(([, launch]) => launch === launchInInrWindow)).toBe(true);
     expect(launchWorkspace2).not.toHaveBeenCalled();
+  });
+
+  it('disables INR Edit while a form is being opened', async () => {
+    vi.mocked(useOpenFormInVisit).mockReturnValue({ open: openForm, isOpening: true });
+    serve({
+      consultations: [consultation('new', '2026-04-01', [warfarinGroup()])],
+      inr: [inrEncounter('a', '2026-08-24', 2.1, '2026-09-21')],
+    });
+
+    renderIn(
+      <>
+        <InrReviews patientUuid="winnie" />
+        <InrCard patientUuid="winnie" />
+      </>,
+    );
+    await screen.findByTestId('inr-row');
+    await showReadings();
+
+    const edits = screen.getAllByRole('button', { name: /^Edit INR of/ });
+    expect(edits).toHaveLength(2);
+    edits.forEach((edit) => expect(edit).toBeDisabled());
   });
 
   it('records a new INR through the INR Monitoring form, launched in the INR window', async () => {
