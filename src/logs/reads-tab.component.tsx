@@ -13,7 +13,7 @@ import {
   sharedQuery,
   useLogPaging,
 } from './log-filters.component';
-import { DetailLine, LogActionCell, LogTable, LogTargetCell, LogUserCell } from './log-table.component';
+import { DetailLine, LogActionCell, logErrorText, LogTable, LogTargetCell, LogUserCell } from './log-table.component';
 import { describeClient, fullTime, logTimeRange } from './log-time';
 import { allLogPages, MAX_LIMIT, type ReadEntry, readsUrl, useReads } from './logs.resource';
 import styles from './logs.scss';
@@ -123,7 +123,11 @@ export function ReadsTab({
     t('reads', 'Reads'),
   ];
   const csvRows = async () =>
-    (await allLogPages<ReadEntry>(readsUrl(query, { startIndex: 0, limit: MAX_LIMIT }))).results.map((entry) => [
+    (
+      await allLogPages<ReadEntry>(readsUrl(query, { startIndex: 0, limit: MAX_LIMIT })).catch((e) => {
+        throw new Error(logErrorText(t, e));
+      })
+    ).results.map((entry) => [
       fullTime(entry.from),
       fullTime(entry.to),
       entry.user.username ?? '',

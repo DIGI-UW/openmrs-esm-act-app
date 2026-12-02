@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { pagedResponse } from '../paged-response.test-helper';
-import { useAllDownloads } from './logs.resource';
+import { fetchAllSignIns, useAllDownloads } from './logs.resource';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
@@ -42,5 +42,26 @@ describe('useAllDownloads', () => {
 
     await waitFor(() => expect(result.current.error?.message).toContain('Read 100 of 150 entries'));
     expect(result.current.page).toBeUndefined();
+  });
+});
+
+describe('fetchAllSignIns', () => {
+  it('reads the audit log module page by page until it has every event', async () => {
+    const events = Array.from({ length: 150 }, (_, id) => ({ id, eventTime: '2026-11-01 10:00:00' }));
+    mockOpenmrsFetch.mockImplementation(((url: string) => {
+      const params = new URL(url, window.location.origin).searchParams;
+      const start = Number(params.get('page')) * Number(params.get('size'));
+      return Promise.resolve({
+        data: { securityAuditLogs: events.slice(start, start + Number(params.get('size'))), totalLogs: events.length },
+      });
+    }) as never);
+
+    const read = await fetchAllSignIns({ eventType: 'LOGIN_FAILURE' });
+
+    expect(read.map(({ id }) => id)).toEqual(events.map(({ id }) => id));
+    expect(mockOpenmrsFetch.mock.calls.map(([url]) => String(url))).toEqual([
+      expect.stringMatching(/eventType=LOGIN_FAILURE&page=0&size=100$/),
+      expect.stringMatching(/eventType=LOGIN_FAILURE&page=1&size=100$/),
+    ]);
   });
 });

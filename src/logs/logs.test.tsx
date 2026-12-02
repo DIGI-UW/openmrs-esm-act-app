@@ -3,7 +3,7 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { openmrsFetch } from '@openmrs/esm-framework';
+import { openmrsFetch, showSnackbar } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import { downloadCsv } from '../table-filters/csv';
 import Logs from './logs.component';
@@ -425,6 +425,26 @@ describe('Logs', () => {
       ]);
     });
 
+    it('says why a CSV read short when ACT Core counts more activity than it links to', async () => {
+      backend({ '/actcore/activity?': { results: activityEntries.slice(0, 3), totalCount: 9 } });
+      await signInWith(BOTH);
+      renderPage();
+      await screen.findByText('Grace Akello');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+
+      await waitFor(() =>
+        expect(showSnackbar).toHaveBeenCalledWith(
+          expect.objectContaining({
+            kind: 'error',
+            subtitle:
+              'Read 3 of 9 entries: the log changed while it was read, or this ACT Core does not link its log pages.',
+          }),
+        ),
+      );
+      expect(downloadCsv).not.toHaveBeenCalled();
+    });
+
     describe('whose entry has no user, as ACT Core sends for a revision with no author or a purged one', () => {
       const unnamed = () =>
         backend({
@@ -491,6 +511,25 @@ describe('Logs', () => {
       await userEvent.click(screen.getByRole('tab', { name: /Patients opened/ }));
       await screen.findByText('Grace Akello');
     };
+
+    it('says why a CSV read short when ACT Core counts more reads than it links to', async () => {
+      backend({ '/actcore/reads?': { results: readEntries, totalCount: readEntries.length + 5 } });
+      await signInWith(BOTH);
+      renderPage();
+      await open();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+
+      await waitFor(() =>
+        expect(showSnackbar).toHaveBeenCalledWith(
+          expect.objectContaining({
+            kind: 'error',
+            subtitle: `Read ${readEntries.length} of ${readEntries.length + 5} entries: the log changed while it was read, or this ACT Core does not link its log pages.`,
+          }),
+        ),
+      );
+      expect(downloadCsv).not.toHaveBeenCalled();
+    });
 
     it("folds a user's reads of one patient within an hour into one row, and notes a patient at another clinic", async () => {
       backend();
@@ -637,6 +676,20 @@ describe('Logs', () => {
       await screen.findByText('Registry list');
 
       expect(screen.getAllByTestId('downloads-figure')[0]).toHaveTextContent('Downloads301-Oct-2026 to 21-Oct-2026');
+    });
+
+    it('says why the downloads read short when ACT Core counts more than it links to', async () => {
+      backend({ '/actcore/download?': { results: downloadEntries, totalCount: 9 } });
+      await signInWith(BOTH);
+      renderPage();
+
+      await userEvent.click(screen.getByRole('tab', { name: /Downloads/ }));
+
+      expect(
+        await screen.findByText(
+          'Read 3 of 9 entries: the log changed while it was read, or this ACT Core does not link its log pages.',
+        ),
+      ).toBeInTheDocument();
     });
 
     it('expands a download to the fields in the file, those left out, why identifiers were kept, and when it was recorded', async () => {

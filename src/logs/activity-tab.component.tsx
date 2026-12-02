@@ -15,7 +15,15 @@ import {
   sharedQuery,
   useLogPaging,
 } from './log-filters.component';
-import { DetailLine, LogActionCell, LogTable, LogTargetCell, LogUserCell, type TagType } from './log-table.component';
+import {
+  DetailLine,
+  LogActionCell,
+  logErrorText,
+  LogTable,
+  LogTargetCell,
+  LogUserCell,
+  type TagType,
+} from './log-table.component';
 import { describeClient, fullTime, logTime } from './log-time';
 import {
   type ActivityEntry,
@@ -208,7 +216,11 @@ export function ActivityTab({
     t('target', 'Target'),
   ];
   const csvRows = async () =>
-    (await allLogPages<ActivityEntry>(activityUrl(query, { startIndex: 0, limit: MAX_LIMIT }))).results.map((entry) => [
+    (
+      await allLogPages<ActivityEntry>(activityUrl(query, { startIndex: 0, limit: MAX_LIMIT })).catch((e) => {
+        throw new Error(logErrorText(t, e));
+      })
+    ).results.map((entry) => [
       fullTime(entry.time),
       entry.user?.username ?? '',
       entry.action,

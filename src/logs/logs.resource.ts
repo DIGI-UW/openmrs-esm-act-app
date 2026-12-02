@@ -63,6 +63,16 @@ const actCorePage = <T>(data: unknown): LogPage<T> => {
   return { results: page.results, totalCount: page.totalCount ?? page.results.length, from: page.from, to: page.to };
 };
 
+/** A log read in full that came back with fewer entries than its first page counted. */
+export class LogReadShort extends Error {
+  constructor(
+    readonly read: number,
+    readonly total: number,
+  ) {
+    super(`Read ${read} of ${total} entries`);
+  }
+}
+
 /**
  * Every entry of an ACT Core log, following the next link of each page, with the count and window the first page
  * names. Refuses a log whose pages its ACT Core does not link, rather than giving its first page as the whole log.
@@ -70,9 +80,7 @@ const actCorePage = <T>(data: unknown): LogPage<T> => {
 export async function allLogPages<T>(url: string): Promise<LogPage<T>> {
   const page = actCorePage<T>((await openmrsFetchAll<T>(url)).data);
   if (page.results.length < page.totalCount) {
-    throw new Error(
-      `Read ${page.results.length} of ${page.totalCount} entries: the log changed while it was read, or this ACT Core does not link its log pages. Try again.`,
-    );
+    throw new LogReadShort(page.results.length, page.totalCount);
   }
   return page;
 }
@@ -233,7 +241,7 @@ export function useAllDownloads(query: DownloadsQuery) {
   const key = downloadsUrl(query, { startIndex: 0, limit: MAX_LIMIT });
   const { data, error, isLoading } = useSWR<LogPage<DownloadLogEntry>, Error>(
     key,
-    // The hook gives rows alone; the tab also needs the count and window of the first page.
+    // useOpenmrsFetchAll drops the first page's from and to, which the tab shows.
     () => allLogPages<DownloadLogEntry>(key),
     { keepPreviousData: true },
   );
