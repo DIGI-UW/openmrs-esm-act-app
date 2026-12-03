@@ -26,7 +26,6 @@ import runChartsDashboardLinkComponent from './run-charts/run-charts-dashboard-l
 import facilityReportsDashboardLinkComponent from './programme-report/facility-reports-dashboard-link.component';
 import instanceAdminDashboardLinkComponent from './instance-admin/instance-admin-dashboard-link.component';
 import scanPatientCardDashboardLinkComponent from './scan-patient-card/scan-patient-card-dashboard-link.component';
-import { trackActReturn } from './back-to-act/act-return';
 import { registerAllergies } from './allergies/allergies.resource';
 import { registerNextInjectionDue } from './prophylaxis/next-injection-due';
 import { registerVisitVitals } from './vitals/visit-vitals.resource';
@@ -46,7 +45,6 @@ export function startupApp() {
   Object.entries(flagWorklists).forEach(([name, defaults]) =>
     defineExtensionConfigSchema(name, flagWorklistConfigSchema(defaults)),
   );
-  trackActReturn();
   registerNextInjectionDue();
   registerAllergies();
   registerVisitVitals();
