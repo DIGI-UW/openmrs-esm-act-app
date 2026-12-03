@@ -2,13 +2,13 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
 import { ArrowLeftIcon, navigate } from '@openmrs/esm-framework';
-import { type ActScreenName, readActReturn } from './act-return';
+import { type ActScreenName, findActReturn } from './act-return';
 import styles from './back-to-act-link.scss';
 
 /** Above every chart page: a link back to the ACT page the chart was opened from, filters and all. */
 export default function BackToActLink() {
   const { t } = useTranslation();
-  const actReturn = readActReturn();
+  const actReturn = findActReturn();
   const labels: Record<ActScreenName, string> = {
     'act-home': t('backToActHome', 'Back to ACT home'),
     'act-registry': t('backToRegistry', 'Back to Registry'),
@@ -20,7 +20,7 @@ export default function BackToActLink() {
     'act-enter-prophylaxis': t('backToEnterProphylaxis', 'Back to Enter prophylaxis'),
     'act-dashboard': t('backToTheDashboard', 'Back to the Dashboard'),
   };
-  if (!actReturn || !(actReturn.screen in labels)) {
+  if (!actReturn) {
     return null;
   }
   return (
