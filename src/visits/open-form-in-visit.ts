@@ -21,6 +21,13 @@ export const visitWaitMs = 10000;
 // Shared by every launch, as new props for an open form make the workspace ask to close it.
 const editProps = { mode: 'edit', openClinicalFormsWorkspaceOnFormClose: false };
 const enterProps = { mode: 'enter', openClinicalFormsWorkspaceOnFormClose: false };
+// Shared by every card for the same reason, as a remounted or another card would pass a new form.
+const forms = new Map<string, ReturnType<typeof fetchForm>>();
+
+/** Forgets the forms fetched so far, for tests that serve a form afresh. */
+export function forgetOpenedForms() {
+  forms.clear();
+}
 
 /** Resolves true once the chart has relaunched its workspace group with the visit, or false after visitWaitMs. */
 function chartTakes(visitUuid: string) {
@@ -74,7 +81,6 @@ export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = l
   const { visitType, singleRecordForms } = useConfig<Config>();
   const { sessionLocation } = useSession();
   const { activeVisit, isLoading, mutate } = useVisit(patientUuid);
-  const forms = useRef(new Map<string, ReturnType<typeof fetchForm>>());
   const [isOpening, setIsOpening] = useState(false);
   const opening = useRef(false);
 
@@ -89,12 +95,11 @@ export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = l
       // The chart's active visit can be newer than useVisit's, when the visit was just started in the chart.
       const hasVisit = chartStore().getState().activeVisit?.patient?.uuid === patientUuid || Boolean(activeVisit);
       try {
-        // Reused, as new form props for an open form make the workspace ask to close it.
-        if (!forms.current.has(formUuid)) {
-          forms.current.set(formUuid, fetchForm(formUuid));
+        if (!forms.has(formUuid)) {
+          forms.set(formUuid, fetchForm(formUuid));
         }
-        const form = await forms.current.get(formUuid).catch((e) => {
-          forms.current.delete(formUuid);
+        const form = await forms.get(formUuid).catch((e) => {
+          forms.delete(formUuid);
           throw e;
         });
         const latest = encounterUuid

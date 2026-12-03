@@ -13,7 +13,7 @@ import {
 } from '@openmrs/esm-framework';
 import { type Config, configSchema } from '../config-schema';
 import { focusFormQuestion } from '../flag-gaps/focus-question';
-import { useOpenFormInVisit, visitWaitMs } from './open-form-in-visit';
+import { forgetOpenedForms, useOpenFormInVisit, visitWaitMs } from './open-form-in-visit';
 
 vi.mock('../flag-gaps/focus-question', () => ({ focusFormQuestion: vi.fn() }));
 
@@ -45,6 +45,7 @@ function openedForms() {
 
 describe('useOpenFormInVisit', () => {
   beforeEach(() => {
+    forgetOpenedForms();
     vi.mocked(useConfig<Config>).mockReturnValue(getDefaultsFromConfigSchema(configSchema) as Config);
     vi.mocked(useSession).mockReturnValue({ sessionLocation: { uuid: 'clinic' } } as never);
     vi.mocked(openmrsFetch).mockResolvedValue({ data: bpgForm } as never);
@@ -141,6 +142,20 @@ describe('useOpenFormInVisit', () => {
         expect(second[key]).toBe(first[key]);
       }
     }
+  });
+
+  it('launches the same form when a form is opened again from another card, or after its card remounts', async () => {
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    vi.mocked(openmrsFetch).mockImplementation((async () => ({ data: { ...bpgForm } })) as never);
+    const { result: card, unmount } = renderHook(() => useOpenFormInVisit('winnie'));
+    await act(() => card.current.open(bpgForm.uuid));
+    unmount();
+    const { result: otherCard } = renderHook(() => useOpenFormInVisit('winnie'));
+
+    await act(() => otherCard.current.open(bpgForm.uuid));
+
+    const [opened, openedAgain] = openedForms().map(([, props]) => props as Record<string, unknown>);
+    expect(openedAgain.form).toBe(opened.form);
   });
 
   it('starts Patient Information afresh, in a visit, for a patient who has none', async () => {
