@@ -21,7 +21,7 @@ export const visitWaitMs = 10000;
 // Shared by every launch, as new props for an open form make the workspace ask to close it.
 const editProps = { mode: 'edit', openClinicalFormsWorkspaceOnFormClose: false };
 const enterProps = { mode: 'enter', openClinicalFormsWorkspaceOnFormClose: false };
-// Shared by every card for the same reason, as a remounted or another card would pass a new form.
+// Shared by every card, as a new form object makes the workspace ask to close the open form.
 const forms = new Map<string, ReturnType<typeof fetchForm>>();
 
 /** Forgets the forms fetched so far, for tests that serve a form afresh. */
