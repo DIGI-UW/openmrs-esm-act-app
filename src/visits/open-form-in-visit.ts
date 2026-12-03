@@ -1,31 +1,22 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  getGlobalStore,
+  launchWorkspace2,
   openmrsFetch,
   restBaseUrl,
   showSnackbar,
   useConfig,
   useSession,
   useVisit,
-  type Visit,
 } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { fetchForm } from '../flag-gaps/flag-gaps.resource';
-import { launchInClinicalFormsWindow } from './launch-in-clinical-forms-window';
 import { focusFormQuestion } from '../flag-gaps/focus-question';
 import { startVisit } from './start-visit';
+import { chartStore } from './patient-chart-store';
 
 /** How long to wait for the patient chart to take a visit just started, before giving up on the form. */
 export const visitWaitMs = 10000;
-
-interface PatientChartStore {
-  visitContext?: Visit | null;
-  workspaceGroupVisitUuid?: string | null;
-}
-
-// The patient chart's store; its useStartVisitIfNeeded reads visitContext and workspaceGroupVisitUuid the same way.
-const chartStore = () => getGlobalStore<PatientChartStore>('patient-chart-global-store', {});
 
 /** Resolves true once the chart has relaunched its workspace group with the visit, or false after visitWaitMs. */
 function chartTakes(visitUuid: string) {
@@ -68,13 +59,13 @@ export type FormLauncher = (workspaceName: string, workspaceProps: object) => un
  * when a concept is given, at the question that records it.
  * Inside the patient chart only, as it waits for the chart's workspace group to take the new visit.
  * From a workspace that shares the form entry window, pass its launchChildWorkspace: launching the form as a new
- * root workspace there closes the window and reopens it, and the reopened window comes up hidden. It is not used after
+ * root workspace there replaces that workspace, so closing the form does not return to it. It is not used after
  * starting a visit, as the chart has closed that workspace by then.
  * A form in `singleRecordForms`, such as Patient Information, holds one current record per patient: for a patient who
  * has one, it opens their latest for editing, without starting a visit, rather than adding a second.
  * Given an `encounterUuid`, it opens that saved record for editing in the same way.
  */
-export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = launchInClinicalFormsWindow) {
+export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = launchWorkspace2) {
   const { t } = useTranslation();
   const { visitType, singleRecordForms } = useConfig<Config>();
   const { sessionLocation } = useSession();
@@ -91,8 +82,8 @@ export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = l
       }
       opening.current = true;
       setIsOpening(true);
-      const { visitContext } = chartStore().getState();
-      const hasVisit = visitContext?.patient?.uuid === patientUuid || Boolean(activeVisit);
+      // The chart's active visit can be newer than useVisit's, when the visit was just started in the chart.
+      const hasVisit = chartStore().getState().activeVisit?.patient?.uuid === patientUuid || Boolean(activeVisit);
       try {
         // Reused, as new form props for an open form make the workspace ask to close it.
         if (!forms.current.has(formUuid)) {
@@ -132,7 +123,7 @@ export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = l
           }
         }
         // Starting a visit relaunches the chart's workspace group, which closes any window the launcher belonged to.
-        const launched = await (hasVisit ? launch : launchInClinicalFormsWindow)('patient-form-entry-workspace', {
+        const launched = await (hasVisit ? launch : launchWorkspace2)('patient-form-entry-workspace', {
           workspaceTitle: form.display,
           form,
           encounterUuid: '',
