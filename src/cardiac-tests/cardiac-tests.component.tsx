@@ -100,7 +100,7 @@ function Echocardiograms({ patientUuid }: { patientUuid: string }) {
         <DataTableSkeleton
           role="progressbar"
           columnCount={columns.length}
-          compact={desktop}
+          size={desktop ? 'sm' : 'lg'}
           showHeader={false}
           showToolbar={false}
         />
@@ -212,7 +212,7 @@ function Electrocardiograms({ patientUuid }: { patientUuid: string }) {
         <DataTableSkeleton
           role="progressbar"
           columnCount={columns.length}
-          compact={desktop}
+          size={desktop ? 'sm' : 'lg'}
           showHeader={false}
           showToolbar={false}
         />

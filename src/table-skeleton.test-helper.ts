@@ -4,8 +4,8 @@ import { useLayoutType } from '@openmrs/esm-framework';
 
 /** The table sizes O3 gives each layout: compact rows on a desktop, large rows on a tablet. */
 export const layouts = [
-  { layout: 'small-desktop', compact: true, size: 'sm' },
-  { layout: 'tablet', compact: false, size: 'lg' },
+  { layout: 'small-desktop', size: 'sm' },
+  { layout: 'tablet', size: 'lg' },
 ] as const;
 
 export function setLayout(layout: (typeof layouts)[number]['layout']) {

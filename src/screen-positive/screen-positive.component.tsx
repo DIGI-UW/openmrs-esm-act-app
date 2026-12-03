@@ -125,7 +125,7 @@ export function ScreenPositiveTable() {
         role="progressbar"
         columnCount={tableColumns.length + 1}
         rowCount={paginationProps.pageSize}
-        compact={desktop}
+        size={desktop ? 'sm' : 'lg'}
         zebra
         showHeader={false}
         showToolbar={false}

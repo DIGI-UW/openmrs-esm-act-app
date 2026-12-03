@@ -71,7 +71,7 @@ function PatientsOnProphylaxis() {
             role="progressbar"
             columnCount={6}
             rowCount={paginationProps.pageSize}
-            compact={desktop}
+            size={desktop ? 'sm' : 'lg'}
             showHeader={false}
             showToolbar={false}
           />

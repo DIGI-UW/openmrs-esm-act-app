@@ -185,14 +185,14 @@ describe('Registry', () => {
 
   it.each(layouts)(
     'loads as a table skeleton of a page of rows, sized as its table on $layout',
-    ({ layout, compact, size }) => {
+    ({ layout, size }) => {
       setLayout(layout);
       dataset({ isLoading: true });
       const { rerender } = render(<Registry />);
 
       const { skeleton, rows, columns } = tableSkeleton();
       expect({ rows, columns }).toEqual({ rows: 10, columns: 7 });
-      expect(skeleton.className.includes('cds--data-table--compact')).toBe(compact);
+      expect(skeleton).toHaveClass(`cds--data-table--${size}`);
       dataset({ rows: registryRows });
       rerender(<Registry />);
       expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);

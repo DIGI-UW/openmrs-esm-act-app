@@ -202,7 +202,7 @@ describe('CardiacTests', () => {
     expect(screen.getAllByRole('columnheader')).toHaveLength(7);
   });
 
-  it.each(layouts)('shows a table skeleton sized for a $layout while they load', async ({ layout, compact }) => {
+  it.each(layouts)('shows a table skeleton sized for a $layout while they load', async ({ layout, size }) => {
     setLayout(layout);
     // The echocardiograms still loading; the electrocardiograms already answered with none.
     mockOpenmrsFetch.mockImplementation(((url: string) =>
@@ -214,7 +214,7 @@ describe('CardiacTests', () => {
 
     await waitFor(() => expect(screen.getAllByRole('progressbar')).toHaveLength(1));
     const { skeleton, columns } = tableSkeleton();
-    expect(skeleton.className.includes('cds--data-table--compact')).toBe(compact);
+    expect(skeleton).toHaveClass(`cds--data-table--${size}`);
     expect(columns).toBe(6);
   });
 

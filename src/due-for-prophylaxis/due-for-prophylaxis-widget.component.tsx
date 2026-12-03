@@ -40,7 +40,7 @@ export default function DueForProphylaxisWidget() {
           role="progressbar"
           columnCount={6}
           rowCount={shownRows}
-          compact={desktop}
+          size={desktop ? 'sm' : 'lg'}
           zebra
           showHeader={false}
           showToolbar={false}

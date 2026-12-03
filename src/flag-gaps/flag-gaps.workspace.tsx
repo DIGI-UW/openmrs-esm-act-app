@@ -188,7 +188,7 @@ const FlagGapsWorkspace: React.FC<
 
   const renderContent = () => {
     if (isLoading) {
-      return <DataTableSkeleton role="progressbar" compact={desktop} zebra showHeader={false} showToolbar={false} />;
+      return <DataTableSkeleton role="progressbar" size={desktop ? 'sm' : 'lg'} zebra showHeader={false} showToolbar={false} />;
     }
     if (error) {
       return (

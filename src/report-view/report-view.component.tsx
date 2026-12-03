@@ -66,7 +66,7 @@ export default function ReportView() {
   const title = entry?.label ?? t('reports', 'Reports');
   const body = () => {
     if (limit.status === 'pending') {
-      return <DataTableSkeleton role="progressbar" columnCount={5} rowCount={10} compact={desktop} zebra />;
+      return <DataTableSkeleton role="progressbar" columnCount={5} rowCount={10} size={desktop ? 'sm' : 'lg'} zebra />;
     }
     if (!entry) {
       return (
@@ -97,7 +97,7 @@ export default function ReportView() {
           role="progressbar"
           columnCount={5}
           rowCount={paginationProps.pageSize}
-          compact={desktop}
+          size={desktop ? 'sm' : 'lg'}
           zebra
           showHeader={false}
           showToolbar={false}

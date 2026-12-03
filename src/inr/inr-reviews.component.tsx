@@ -122,7 +122,7 @@ export default function InrReviews({ patientUuid }: { patientUuid: string }) {
         <DataTableSkeleton
           role="progressbar"
           columnCount={columns.length}
-          compact={desktop}
+          size={desktop ? 'sm' : 'lg'}
           showHeader={false}
           showToolbar={false}
         />

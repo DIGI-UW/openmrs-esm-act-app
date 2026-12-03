@@ -38,7 +38,7 @@ function DueList() {
         role="progressbar"
         columnCount={6}
         rowCount={paginationProps.pageSize}
-        compact={desktop}
+        size={desktop ? 'sm' : 'lg'}
         zebra
         showHeader={false}
         showToolbar={false}

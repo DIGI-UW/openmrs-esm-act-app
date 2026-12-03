@@ -82,7 +82,7 @@ function PrescriptionHistory({ patientUuid }: { patientUuid: string }) {
     <DataTableSkeleton
       role="progressbar"
       columnCount={headers.length + 1}
-      compact={desktop}
+      size={desktop ? 'sm' : 'lg'}
       showHeader={false}
       showToolbar={false}
     />
@@ -152,7 +152,7 @@ function BpgInjections({ patientUuid, leads }: SectionProps) {
     <DataTableSkeleton
       role="progressbar"
       columnCount={headers.length + Number(Boolean(editDose))}
-      compact={desktop}
+      size={desktop ? 'sm' : 'lg'}
       showHeader={false}
       showToolbar={false}
     />
@@ -228,7 +228,7 @@ function OralEntries({ patientUuid, leads }: SectionProps) {
     <DataTableSkeleton
       role="progressbar"
       columnCount={headers.length + Number(Boolean(editDose))}
-      compact={desktop}
+      size={desktop ? 'sm' : 'lg'}
       showHeader={false}
       showToolbar={false}
     />

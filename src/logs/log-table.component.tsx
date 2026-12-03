@@ -168,7 +168,7 @@ export function LogTable({
       <DataTableSkeleton
         role="progressbar"
         columnCount={headers.length + 1}
-        compact={desktop}
+        size={desktop ? 'sm' : 'lg'}
         showHeader={false}
         showToolbar={false}
       />

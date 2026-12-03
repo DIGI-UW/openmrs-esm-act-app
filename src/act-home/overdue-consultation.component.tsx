@@ -92,7 +92,7 @@ export default function OverdueConsultation() {
           role="progressbar"
           columnCount={headers.length + 1}
           rowCount={3}
-          compact={desktop}
+          size={desktop ? 'sm' : 'lg'}
           showHeader={false}
           showToolbar={false}
         />

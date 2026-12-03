@@ -157,14 +157,14 @@ describe('Procedural waiting list', () => {
 
   it.each(layouts)(
     'loads as a table skeleton of a page of rows, sized as its table on $layout',
-    ({ layout, compact, size }) => {
+    ({ layout, size }) => {
       setLayout(layout);
       dataset({ isLoading: true });
       const { rerender } = render(<WaitingList />);
 
       const { skeleton, rows, columns } = tableSkeleton();
       expect({ rows, columns }).toEqual({ rows: 10, columns: 12 });
-      expect(skeleton.className.includes('cds--data-table--compact')).toBe(compact);
+      expect(skeleton).toHaveClass(`cds--data-table--${size}`);
       dataset({ rows: waitingListRows });
       rerender(<WaitingList />);
       expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);
