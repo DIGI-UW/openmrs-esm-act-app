@@ -215,7 +215,6 @@ function WorklistRows({ title, csvName, entries, isLoading, error, action }: Wor
           role="progressbar"
           columnCount={shownColumns.length + 1}
           rowCount={5}
-          compact={desktop}
           showHeader={false}
           showToolbar={false}
         />

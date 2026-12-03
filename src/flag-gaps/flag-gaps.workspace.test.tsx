@@ -375,8 +375,8 @@ describe('flag gaps workspace', () => {
 
 describe('daysPending', () => {
   it.each(layouts)(
-    'loads as a table skeleton of its columns, compact as its table on $layout',
-    ({ layout, compact }) => {
+    'loads as a table skeleton of its columns in large rows on $layout',
+    ({ layout }) => {
       setLayout(layout);
       flagsReturned([], { isLoading: true });
 
@@ -384,7 +384,7 @@ describe('daysPending', () => {
 
       const { skeleton, columns } = tableSkeleton();
       expect(columns).toBe(5);
-      expect(skeleton.className.includes('cds--data-table--compact')).toBe(compact);
+      expect(skeleton).toHaveClass('cds--data-table--lg');
     },
   );
 

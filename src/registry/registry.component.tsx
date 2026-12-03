@@ -248,7 +248,6 @@ function RegistryTable() {
         role="progressbar"
         columnCount={columns.length}
         rowCount={paginationProps.pageSize}
-        compact={desktop}
         zebra
         showHeader={false}
         showToolbar={false}

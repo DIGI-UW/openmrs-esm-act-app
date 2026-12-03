@@ -415,8 +415,8 @@ describe('ProphylaxisPage', () => {
   });
 
   it.each(layouts)(
-    'shows a table skeleton sized for a $layout while the injections load',
-    async ({ layout, compact }) => {
+    'shows a table skeleton of large rows on $layout while the injections load',
+    async ({ layout }) => {
       setLayout(layout);
       // The prescription history has loaded, so the one table skeleton is the injections'.
       mockOpenmrsFetch.mockImplementation(((url: string) =>
@@ -428,7 +428,7 @@ describe('ProphylaxisPage', () => {
 
       await screen.findByText('There is no prescription history to display');
       const { skeleton, columns } = tableSkeleton();
-      expect(skeleton.className.includes('cds--data-table--compact')).toBe(compact);
+      expect(skeleton).toHaveClass('cds--data-table--lg');
       expect(columns).toBe(4);
     },
   );

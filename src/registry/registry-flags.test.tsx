@@ -96,7 +96,8 @@ describe('Registry flags column', () => {
     fireEvent.mouseLeave(flagsTag());
 
     expect(flagsTag()).toHaveAttribute('aria-expanded', 'true');
-    expect(flagsTag()).toHaveAccessibleDescription(patient1Flags);
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(document.getElementById(flagsTag().getAttribute('aria-controls'))).toHaveTextContent(patient1Flags);
     await userEvent.click(screen.getByText(patient1Flags));
     expect(navigate).not.toHaveBeenCalled();
   });

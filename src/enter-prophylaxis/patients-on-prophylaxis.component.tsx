@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableSkeleton, InlineNotification, Pagination, Search } from '@carbon/react';
 import { Information } from '@carbon/react/icons';
-import { isDesktop, PharmacyPictogram, useLayoutType } from '@openmrs/esm-framework';
+import { PharmacyPictogram } from '@openmrs/esm-framework';
 import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { DueForProphylaxisTable } from '../due-for-prophylaxis/due-for-prophylaxis-table.component';
 import { DueListToolbar } from '../due-for-prophylaxis/due-list-toolbar.component';
@@ -17,7 +17,6 @@ import styles from './patients-on-prophylaxis.scss';
 
 function PatientsOnProphylaxis() {
   const { t } = useTranslation();
-  const desktop = isDesktop(useLayoutType());
   const registry = useSessionClinicReport(useRegistryReport(), bothClinics);
   const [search, setSearch] = useState('');
   // Only patients enrolled now and alive may have a dose recorded.
@@ -71,7 +70,6 @@ function PatientsOnProphylaxis() {
             role="progressbar"
             columnCount={6}
             rowCount={paginationProps.pageSize}
-            compact={desktop}
             showHeader={false}
             showToolbar={false}
           />

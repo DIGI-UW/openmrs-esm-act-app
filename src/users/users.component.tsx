@@ -172,7 +172,7 @@ export default function Users() {
     );
   } else if (isLoading) {
     body = (
-      <DataTableSkeleton role="progressbar" columnCount={7} compact={desktop} showHeader={false} showToolbar={false} />
+      <DataTableSkeleton role="progressbar" columnCount={7} showHeader={false} showToolbar={false} />
     );
   } else if (!shown.length) {
     body = <TableEmptyState message={t('noUsers', 'There are no users to display')} />;

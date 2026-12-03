@@ -73,7 +73,6 @@ export default function Clinics() {
     body = (
       <DataTableSkeleton
         role="progressbar"
-        compact={desktop}
         zebra
         columnCount={6}
         rowCount={5}
