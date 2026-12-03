@@ -219,6 +219,14 @@ describe('routes.json privileges', () => {
     expect(routeFile.workspaceWindows2).toContainEqual({ name: 'act-update-patient-status', group: 'patient-chart' });
   });
 
+  it('puts the back link and the clinicians-only note above every chart page, not among its dashboards', () => {
+    expect(
+      routes.extensions
+        .filter((extension) => extension.slot === 'top-of-all-patient-dashboards-slot')
+        .map(({ name }) => name),
+    ).toEqual(['act-back-to-act-link', 'act-clinicians-only-note']);
+  });
+
   it('opens Update prophylaxis in a workspace of the patient chart', () => {
     expect(routeFile.workspaces2).toContainEqual({
       name: 'act-update-prophylaxis-workspace',
