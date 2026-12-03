@@ -924,6 +924,7 @@
     },
     {
       "name": "act-clinicians-only-note",
+      "slot": "top-of-all-patient-dashboards-slot",
       "component": "cliniciansOnlyNote",
       "privileges": [
         "Get Patients"
