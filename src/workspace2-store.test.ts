@@ -4,23 +4,14 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Where a file names the framework's private 'workspace2' store in a getGlobalStore call, or its internal
- * 'workspace2-close-prompt' modal anywhere. A store name held in a variable, or a qualified or renamed getGlobalStore,
- * is not seen.
+ * Where a file names the framework's private 'workspace2' store or its internal 'workspace2-close-prompt' modal as a
+ * string or a template without substitutions. A name assembled from parts, such as `workspace${2}`, is not seen.
  */
 function reachesIn(path: string, text: string) {
   const found: Array<string> = [];
   const visit = (node: ts.Node) => {
-    if (
-      ts.isCallExpression(node) &&
-      node.expression.getText() === 'getGlobalStore' &&
-      ts.isStringLiteralLike(node.arguments[0]) &&
-      node.arguments[0].text === 'workspace2'
-    ) {
-      found.push(`${path}: getGlobalStore('workspace2')`);
-    }
-    if (ts.isStringLiteralLike(node) && node.text === 'workspace2-close-prompt') {
-      found.push(`${path}: 'workspace2-close-prompt'`);
+    if (ts.isStringLiteralLike(node) && ['workspace2', 'workspace2-close-prompt'].includes(node.text)) {
+      found.push(`${path}: '${node.text}'`);
     }
     ts.forEachChild(node, visit);
   };
@@ -45,15 +36,18 @@ describe("the framework's workspace system", () => {
     expect(offenders(sources)).toEqual([]);
   });
 
-  it('sees a read of the private store, typed or not', () => {
-    const typed = `const store = () => getGlobalStore<State>('workspace2', { openedWindows: [] });`;
-    const untyped = `getGlobalStore('workspace2', {}).setState({ openedWindows: [] });`;
-    expect(
-      offenders([
-        { path: 'a.ts', text: typed },
-        { path: 'b.ts', text: untyped },
-      ]),
-    ).toEqual(["a.ts: getGlobalStore('workspace2')", "b.ts: getGlobalStore('workspace2')"]);
+  it('sees the private store named in a call, a constant, a renamed or qualified call, or createGlobalStore', () => {
+    const reads = [
+      `const store = () => getGlobalStore<State>('workspace2', { openedWindows: [] });`,
+      `getGlobalStore('workspace2', {}).setState({ openedWindows: [] });`,
+      `const workspace2Store = 'workspace2'; getGlobalStore<State>(workspace2Store, {});`,
+      `import { getGlobalStore as g } from '@openmrs/esm-framework'; g("workspace2");`,
+      `framework.getGlobalStore(\`workspace2\`);`,
+      `createGlobalStore('workspace2', { openedWindows: [] });`,
+    ];
+    expect(offenders(reads.map((text, i) => ({ path: `${i}.ts`, text })))).toEqual(
+      reads.map((_, i) => `${i}.ts: 'workspace2'`),
+    );
   });
 
   it('sees the internal close prompt opened by name', () => {
