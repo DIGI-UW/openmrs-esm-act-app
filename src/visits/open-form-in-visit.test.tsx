@@ -121,6 +121,28 @@ describe('useOpenFormInVisit', () => {
     ]);
   });
 
+  it('launches the same props when a form is opened again, so the open form is left as it is', async () => {
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    const { result, rerender } = renderHook(() => useOpenFormInVisit('winnie'));
+
+    await act(() => result.current.open(bpgForm.uuid));
+    rerender();
+    await act(() => result.current.open(bpgForm.uuid));
+    await act(() => result.current.open(bpgForm.uuid, undefined, 'saved-delivery'));
+    rerender();
+    await act(() => result.current.open(bpgForm.uuid, undefined, 'saved-delivery'));
+
+    const [enter, enterAgain, edit, editAgain] = openedForms().map(([, props]) => props as Record<string, unknown>);
+    for (const [first, second] of [
+      [enter, enterAgain],
+      [edit, editAgain],
+    ]) {
+      for (const key of Object.keys(first)) {
+        expect(second[key]).toBe(first[key]);
+      }
+    }
+  });
+
   it('starts Patient Information afresh, in a visit, for a patient who has none', async () => {
     patientInformationWith([]);
     chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });

@@ -18,6 +18,10 @@ import { chartStore } from './patient-chart-store';
 /** How long to wait for the patient chart to take a visit just started, before giving up on the form. */
 export const visitWaitMs = 10000;
 
+// Shared by every launch, as new props for an open form make the workspace ask to close it.
+const editProps = { mode: 'edit', openClinicalFormsWorkspaceOnFormClose: false };
+const enterProps = { mode: 'enter', openClinicalFormsWorkspaceOnFormClose: false };
+
 /** Resolves true once the chart has relaunched its workspace group with the visit, or false after visitWaitMs. */
 function chartTakes(visitUuid: string) {
   return new Promise<boolean>((resolve) => {
@@ -103,7 +107,7 @@ export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = l
             workspaceTitle: form.display,
             form,
             encounterUuid: latest.uuid,
-            additionalProps: { mode: 'edit', openClinicalFormsWorkspaceOnFormClose: false },
+            additionalProps: editProps,
           });
           if (focusConcept && launched !== false) {
             focusFormQuestion(form, focusConcept).catch(() => undefined);
@@ -127,7 +131,7 @@ export function useOpenFormInVisit(patientUuid: string, launch: FormLauncher = l
           workspaceTitle: form.display,
           form,
           encounterUuid: '',
-          additionalProps: { mode: 'enter', openClinicalFormsWorkspaceOnFormClose: false },
+          additionalProps: enterProps,
         });
         // False when the user kept another form's unsaved changes, so there is no form to scroll.
         if (focusConcept && launched !== false) {
