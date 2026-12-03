@@ -14,12 +14,19 @@ import {
   WarningFilled,
 } from '@carbon/react/icons';
 import { useSWRConfig } from 'swr';
-import { CardHeader, showSnackbar, useConfig, usePatient, useSession, userHasAccess } from '@openmrs/esm-framework';
+import {
+  CardHeader,
+  launchWorkspace2,
+  showSnackbar,
+  useConfig,
+  usePatient,
+  useSession,
+  userHasAccess,
+} from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { PRIVILEGE_ADD_ENCOUNTERS, PRIVILEGE_SEND_REFERRAL } from '../constants';
 import { mayEnter } from '../access/may-enter-form';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
-import { launchInClinicalFormsWindow } from '../visits/launch-in-clinical-forms-window';
 import { restErrorMessage } from '../rest-error-message';
 import { sendReferral } from './send-referral';
 import { type NextStep, nextStepsKey, useNextSteps, usePublishedForms } from './next-steps.resource';
@@ -143,7 +150,7 @@ export default function NextStepsCard({ patientUuid }: { patientUuid: string }) 
   return (
     <div className={cardStyles.card}>
       <CardHeader title={t('nextStepsForThisVisit', 'Next steps for this visit')}>
-        <Button kind="ghost" size="sm" onClick={() => launchInClinicalFormsWindow('clinical-forms-workspace')}>
+        <Button kind="ghost" size="sm" onClick={() => launchWorkspace2('clinical-forms-workspace')}>
           {t('allFormsCount', 'All forms ({{count}})', { count: formCount })}
         </Button>
       </CardHeader>

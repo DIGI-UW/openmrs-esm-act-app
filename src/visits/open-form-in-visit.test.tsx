@@ -52,13 +52,13 @@ describe('useOpenFormInVisit', () => {
     vi.mocked(useVisit).mockReturnValue({ activeVisit: null, isLoading: false, mutate: mutateVisit } as never);
     chart = createGlobalStore('patient-chart-global-store', {
       patientUuid: 'winnie',
-      visitContext: null,
+      activeVisit: null,
       workspaceGroupVisitUuid: 'old-visit',
     });
   });
 
   it('opens the form at once in the visit the chart already has', async () => {
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
     await act(() => result.current.open(bpgForm.uuid));
@@ -123,7 +123,7 @@ describe('useOpenFormInVisit', () => {
 
   it('starts Patient Information afresh, in a visit, for a patient who has none', async () => {
     patientInformationWith([]);
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
     await act(() => result.current.open(patientInformation.uuid));
@@ -137,7 +137,7 @@ describe('useOpenFormInVisit', () => {
   });
 
   it('looks up no saved encounter for a form that is filled in at every visit', async () => {
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
     await act(() => result.current.open(bpgForm.uuid));
@@ -146,7 +146,7 @@ describe('useOpenFormInVisit', () => {
   });
 
   it('opens the form through the launcher given, as a child of a workspace that shares the window', async () => {
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     const launchChildWorkspace = vi.fn();
     const { result } = renderHook(() => useOpenFormInVisit('winnie', launchChildWorkspace));
 
@@ -177,7 +177,7 @@ describe('useOpenFormInVisit', () => {
   });
 
   it('scrolls the opened form to the question for a concept when given one', async () => {
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     vi.mocked(focusFormQuestion).mockResolvedValue(undefined);
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
@@ -188,7 +188,7 @@ describe('useOpenFormInVisit', () => {
   });
 
   it('leaves the form at the top when no concept is given', async () => {
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
     await act(() => result.current.open(bpgForm.uuid));
@@ -222,7 +222,7 @@ describe('useOpenFormInVisit', () => {
     expect(openedForms()).toEqual([]);
 
     // The visit reaching the store is not enough: the workspace group must have relaunched with it.
-    act(() => chart.setState({ visitContext: newVisit }));
+    act(() => chart.setState({ activeVisit: { ...newVisit, patient: { uuid: 'winnie' } } }));
     act(() => chart.setState({ workspaceGroupVisitUuid: 'old-visit' }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(openedForms()).toEqual([]);
@@ -250,7 +250,21 @@ describe('useOpenFormInVisit', () => {
   });
 
   it('starts a visit when the chart holds another patient’s visit', async () => {
-    chart.setState({ visitContext: { uuid: 'their-visit', patient: { uuid: 'someone-else' } } });
+    chart.setState({
+      patientUuid: 'someone-else',
+      activeVisit: { uuid: 'their-visit', patient: { uuid: 'someone-else' } },
+    });
+    const { result } = renderHook(() => useOpenFormInVisit('winnie'));
+
+    act(() => {
+      result.current.open(bpgForm.uuid);
+    });
+
+    await vi.waitFor(() => expect(saveVisit).toHaveBeenCalled());
+  });
+
+  it('starts a visit when the chart has the patient but still holds the previous patient’s visit', async () => {
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'their-visit', patient: { uuid: 'someone-else' } } });
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
     act(() => {
@@ -328,7 +342,7 @@ describe('useOpenFormInVisit', () => {
   });
 
   it('asks for a form once, however often it is opened', async () => {
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
     await act(() => result.current.open(bpgForm.uuid));
@@ -360,7 +374,7 @@ describe('useOpenFormInVisit', () => {
   });
 
   it('asks for a form again after asking for it failed', async () => {
-    chart.setState({ visitContext: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
+    chart.setState({ patientUuid: 'winnie', activeVisit: { uuid: 'old-visit', patient: { uuid: 'winnie' } } });
     vi.mocked(openmrsFetch).mockRejectedValueOnce(new Error('Network down'));
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));
 
@@ -384,7 +398,10 @@ describe('useOpenFormInVisit', () => {
 
   it('opens the form when the chart has taken the new visit before the hook starts waiting', async () => {
     vi.mocked(saveVisit).mockImplementation((async () => {
-      chart.setState({ visitContext: newVisit, workspaceGroupVisitUuid: 'new-visit' });
+      chart.setState({
+        activeVisit: { ...newVisit, patient: { uuid: 'winnie' } },
+        workspaceGroupVisitUuid: 'new-visit',
+      });
       return { data: newVisit };
     }) as never);
     const { result } = renderHook(() => useOpenFormInVisit('winnie'));

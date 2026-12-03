@@ -1,21 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
-import {
-  getGlobalStore,
-  launchWorkspace2,
-  navigate,
-  openmrsFetch,
-  saveVisit,
-  showSnackbar,
-} from '@openmrs/esm-framework';
+import { launchWorkspace2, navigate, openmrsFetch, saveVisit, showSnackbar } from '@openmrs/esm-framework';
 import { openFormInChart } from './open-form-in-chart';
 import { visitWaitMs } from './open-form-in-visit';
+import { chartStore } from './patient-chart-store';
 
 const t = ((key: string, fallback: string, values?: Record<string, string>) =>
   fallback.replace(/{{(\w+)}}/g, (_, name) => values?.[name] ?? '')) as never;
 const bpgForm = { uuid: 'bpg-form', display: 'RHD BPG Delivery' };
 const args = { patientUuid: 'grace', formUuid: 'bpg-form', visitType: 'rhd-clinic-visit', location: 'clinic' };
-const workspaces = () => getGlobalStore<Record<string, unknown>>('workspace2', {});
+const chart = chartStore;
 
 function serve(activeVisits: Array<object>) {
   vi.mocked(openmrsFetch).mockImplementation(((url: string) =>
@@ -26,14 +20,12 @@ const openedForms = () =>
   vi.mocked(launchWorkspace2).mock.calls.filter(([name]) => name === 'patient-form-entry-workspace');
 const chartOpensWith = (patientUuid: string, visitUuid: string) =>
   act(() =>
-    workspaces().setState({
-      openedGroup: { groupName: 'patient-chart', props: { patientUuid, visitContext: { uuid: visitUuid } } },
-    }),
+    chart().setState({ patientUuid, workspaceGroupVisitUuid: visitUuid, workspaceGroupProps: { patientUuid } }),
   );
 
 describe('openFormInChart', () => {
   beforeEach(() => {
-    workspaces().setState({ openedGroup: null });
+    chart().setState({ patientUuid: null, workspaceGroupVisitUuid: null, workspaceGroupProps: null });
     vi.mocked(saveVisit).mockResolvedValue({
       data: { uuid: 'new-visit', visitType: { display: 'RHD Clinic Visit' } },
     } as never);
@@ -87,6 +79,25 @@ describe('openFormInChart', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
     chartOpensWith('someone-else', 'visit');
     chartOpensWith('grace', 'old-visit');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(openedForms()).toEqual([]);
+
+    chartOpensWith('grace', 'visit');
+    await opening;
+    expect(openedForms()).toHaveLength(1);
+  });
+
+  it('waits for the chart to launch its workspace group again, past the visit an earlier chart left behind', async () => {
+    chart().setState({
+      patientUuid: null,
+      workspaceGroupVisitUuid: 'visit',
+      workspaceGroupProps: { patientUuid: 'grace' },
+    });
+    serve([{ uuid: 'visit' }]);
+
+    const opening = openFormInChart(t, args);
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    act(() => chart().setState({ patientUuid: 'grace' }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(openedForms()).toEqual([]);
 
