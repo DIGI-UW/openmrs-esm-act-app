@@ -111,7 +111,6 @@ export function ByFacilityTable({ rows, isLoading }: { rows: Array<ReportRow>; i
           role="progressbar"
           columnCount={4}
           rowCount={4}
-          size={desktop ? 'sm' : 'lg'}
           showHeader={false}
           showToolbar={false}
         />

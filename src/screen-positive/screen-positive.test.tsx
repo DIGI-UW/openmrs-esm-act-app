@@ -265,7 +265,7 @@ describe('Diagnosis to confirm', () => {
   });
 
   it.each(layouts)(
-    'loads as a table skeleton of a page of rows, sized as its table on $layout',
+    'loads as a table skeleton of a page of large rows on $layout',
     ({ layout, size }) => {
       setLayout(layout);
       dataset({ isLoading: true });
@@ -273,7 +273,7 @@ describe('Diagnosis to confirm', () => {
 
       const { skeleton, rows, columns } = tableSkeleton();
       expect({ rows, columns }).toEqual({ rows: 10, columns: 4 });
-      expect(skeleton).toHaveClass(`cds--data-table--${size}`);
+      expect(skeleton).toHaveClass('cds--data-table--lg');
       dataset({ rows: screenPositiveRows });
       rerender(<ScreenPositive />);
       expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);

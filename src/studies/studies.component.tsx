@@ -84,7 +84,6 @@ function StudiesTable({
       role="progressbar"
       columnCount={4}
       rowCount={3}
-      size={desktop ? 'sm' : 'lg'}
       showHeader={false}
       showToolbar={false}
     />
@@ -224,7 +223,6 @@ function ParticipantsTable({
       <DataTableSkeleton
         role="progressbar"
         columnCount={shownColumns.length}
-        size={desktop ? 'sm' : 'lg'}
         showHeader={false}
         showToolbar={false}
       />

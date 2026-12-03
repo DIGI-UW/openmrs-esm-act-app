@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableSkeleton, InlineNotification, Tag } from '@carbon/react';
-import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
 import { ActHomeCard } from '../act-home/act-home-card.component';
 import { TableEmptyState } from '../table-filters/empty-state.component';
 import { DueForProphylaxisTable } from './due-for-prophylaxis-table.component';
@@ -16,7 +15,6 @@ const shownRows = 5;
 /** A home page's Due for prophylaxis: its first rows and how many of all are waiting, linking to the full list. */
 export default function DueForProphylaxisWidget() {
   const { t } = useTranslation();
-  const desktop = isDesktop(useLayoutType());
   const { rows, recorded, waiting, isLoading, error } = useDueList();
   const { filter, setFilter, counts, filtered } = useDueFilter(rows);
   const recordDose = useRecordDose();
@@ -40,7 +38,6 @@ export default function DueForProphylaxisWidget() {
           role="progressbar"
           columnCount={6}
           rowCount={shownRows}
-          size={desktop ? 'sm' : 'lg'}
           zebra
           showHeader={false}
           showToolbar={false}

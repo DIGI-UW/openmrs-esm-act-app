@@ -46,7 +46,6 @@ export function CompactTable<Row extends { key: string }>({
       <DataTableSkeleton
         role="progressbar"
         columnCount={columns.length}
-        size={desktop ? 'sm' : 'lg'}
         showHeader={false}
         showToolbar={false}
       />

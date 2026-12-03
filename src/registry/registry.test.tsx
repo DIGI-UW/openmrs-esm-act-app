@@ -184,7 +184,7 @@ describe('Registry', () => {
   });
 
   it.each(layouts)(
-    'loads as a table skeleton of a page of rows, sized as its table on $layout',
+    'loads as a table skeleton of a page of large rows on $layout',
     ({ layout, size }) => {
       setLayout(layout);
       dataset({ isLoading: true });
@@ -192,7 +192,7 @@ describe('Registry', () => {
 
       const { skeleton, rows, columns } = tableSkeleton();
       expect({ rows, columns }).toEqual({ rows: 10, columns: 7 });
-      expect(skeleton).toHaveClass(`cds--data-table--${size}`);
+      expect(skeleton).toHaveClass('cds--data-table--lg');
       dataset({ rows: registryRows });
       rerender(<Registry />);
       expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);

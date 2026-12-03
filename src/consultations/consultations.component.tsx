@@ -96,7 +96,6 @@ export default function Consultations({ patientUuid }: { patientUuid: string }) 
         <DataTableSkeleton
           role="progressbar"
           columnCount={columns.length}
-          size={desktop ? 'sm' : 'lg'}
           showHeader={false}
           showToolbar={false}
         />

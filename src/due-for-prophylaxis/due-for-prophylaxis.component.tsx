@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableSkeleton, InlineNotification, Pagination, Tag } from '@carbon/react';
-import { AppointmentsPictogram, isDesktop, useLayoutType } from '@openmrs/esm-framework';
+import { AppointmentsPictogram } from '@openmrs/esm-framework';
 import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { TableEmptyState } from '../table-filters/empty-state.component';
 import { usePagedRows } from '../table-filters/paged-rows';
@@ -14,7 +14,6 @@ import styles from './due-for-prophylaxis.scss';
 
 function DueList() {
   const { t } = useTranslation();
-  const desktop = isDesktop(useLayoutType());
   const { rows, recorded, waiting, isLoading, error } = useDueList();
   const { filter, setFilter, counts, filtered } = useDueFilter(rows);
   const filters = useMemo(() => ({ filter }), [filter]);
@@ -38,7 +37,6 @@ function DueList() {
         role="progressbar"
         columnCount={6}
         rowCount={paginationProps.pageSize}
-        size={desktop ? 'sm' : 'lg'}
         zebra
         showHeader={false}
         showToolbar={false}

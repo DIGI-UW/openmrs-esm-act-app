@@ -148,7 +148,6 @@ export function WaitingListTable() {
         role="progressbar"
         columnCount={columns.length + 1}
         rowCount={paginationProps.pageSize}
-        size={desktop ? 'sm' : 'lg'}
         zebra
         showHeader={false}
         showToolbar={false}

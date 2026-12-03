@@ -140,7 +140,6 @@ export default function ResearchPage({ patientUuid }: { patientUuid: string }) {
     <DataTableSkeleton
       role="progressbar"
       columnCount={headers.length}
-      size={desktop ? 'sm' : 'lg'}
       showHeader={false}
       showToolbar={false}
     />
