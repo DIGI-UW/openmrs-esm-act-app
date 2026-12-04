@@ -19,6 +19,7 @@ for (const { role, monthBack } of [
       const month = dayjs().subtract(monthBack, 'month');
       const school = 30 + Math.floor(Math.random() * 30);
       const community = 10 + Math.floor(Math.random() * 10);
+      let monthLabel = '';
 
       await test.step('Given school and community counts were entered for my clinic and a month', async () => {
         await saveScreeningCounts(api, e2ePrimaryCareClinic.uuid, month.format('YYYY-MM'), {
@@ -33,13 +34,15 @@ for (const { role, monthBack } of [
         await dashboardPage.goto();
         await dashboardPage.primaryCareClinic().selectOption({ label: e2ePrimaryCareClinic.name });
         await dashboardPage.screeningCountsTab().click();
-        await dashboardPage.from().selectOption({ label: month.format('MMMM YYYY') });
-        await dashboardPage.to().selectOption({ label: month.format('MMMM YYYY') });
+        await dashboardPage.from().selectOption(month.format('YYYY-MM'));
+        await dashboardPage.to().selectOption(month.format('YYYY-MM'));
+        monthLabel = await dashboardPage.to().locator('option:checked').innerText();
+        expect(monthLabel).toMatch(new RegExp(`^\\S+ ${month.format('YYYY')}$`));
       });
 
       await test.step('Then it shows the month entered and the totals of what was entered', async () => {
         const panel = dashboardPage.screeningCountsPanel();
-        await expect(panel).toContainText(`Monthly counts, ${e2ePrimaryCareClinic.name}, ${month.format('MMMM YYYY')}`);
+        await expect(panel).toContainText(`Monthly counts, ${e2ePrimaryCareClinic.name}, ${monthLabel}`);
         await expect(panel).toContainText('Counts entered for every month in the period');
         await expect(panel).toContainText(new RegExp(`Screened\\s*${school + community}\\s*Female`));
         await expect(panel).toContainText(/Female\s*\d+%\s*Positive\s*2\s*Result/);
