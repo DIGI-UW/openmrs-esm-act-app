@@ -2416,6 +2416,22 @@ describe('Dashboard', () => {
       t.mockRestore();
     });
 
+    it("names a detection answer of Other by the app's key, not core's gender word", async () => {
+      const { t: translate } = useTranslation();
+      const t = vi
+        .spyOn(useTranslation(), 't')
+        .mockImplementation(((...args: Parameters<typeof translate>) =>
+          args[0] === 'otherDetection' ? 'Other setting' : translate(...args)) as typeof translate);
+      await signIn(undefined, {
+        [SCREENING_REGISTRATIONS]: [{ breakdown: 'detected', label: 'Other', patients: 1 }, ...screeningRows],
+      });
+      renderPage();
+
+      await screen.findByText('Screening, from registrations');
+      expect(texts('dashboard-detected')).toContain('Other setting1');
+      t.mockRestore();
+    });
+
     it('counts the year to the date again when the date moves before the start chosen', async () => {
       await signIn();
       renderPage();

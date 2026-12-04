@@ -651,6 +651,7 @@
   "orientation": "Orientation",
   "otherClinicsKept_one": "Also at {{count}} clinic not shown here, which is kept",
   "otherClinicsKept_other": "Also at {{count}} clinics not shown here, which are kept",
+  "otherDetection": "Other",
   "otherDisease": "Other",
   "otherFinding": "Other finding",
   "otherFindings": "Other findings",

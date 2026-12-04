@@ -1279,6 +1279,10 @@ function ScreeningFromRegistrations({
   const { rows } = report;
   const registered = Number(rows.find((row) => row.breakdown === 'total')?.patients ?? 0);
   const female = Number(rows.find((row) => row.breakdown === 'female')?.patients ?? 0);
+  // Core's other is the gender word, so the detection answer keeps an ACT key of its own.
+  const detected = inOrder(rows, 'detected', detectionOrder).map((count) =>
+    count.label === 'Other' ? { ...count, name: t('otherDetection', 'Other') } : count,
+  );
   const pickDate = (key: 'start' | 'end') => (date: Date) => {
     const day = date && dayjs(date).format('YYYY-MM-DD');
     if (day && day >= earliestAsOf) {
@@ -1308,12 +1312,7 @@ function ScreeningFromRegistrations({
             inOrder(rows, 'age', registrationAgeOrder),
             period,
           ),
-          ...countRows(
-            section,
-            t('caseDetectedBy', 'Case detected by'),
-            inOrder(rows, 'detected', detectionOrder),
-            period,
-          ),
+          ...countRows(section, t('caseDetectedBy', 'Case detected by'), detected, period),
         ],
     report.isLoading || pending,
     { registeredFrom: start, registeredTo: end },
@@ -1389,7 +1388,7 @@ function ScreeningFromRegistrations({
           <h4 className={styles.subheading}>{t('caseDetectedBy', 'Case detected by')}</h4>
           <CountsDonut
             name={t('caseDetectedBy', 'Case detected by')}
-            counts={inOrder(rows, 'detected', detectionOrder)}
+            counts={detected}
             centre={t('registeredCentre', 'registered')}
             testId="dashboard-detected"
           />
