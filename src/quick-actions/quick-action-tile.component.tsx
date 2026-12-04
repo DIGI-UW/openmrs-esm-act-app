@@ -1,11 +1,11 @@
-import React from 'react';
-import { type Add } from '@carbon/react/icons';
+import React, { type JSXElementConstructor } from 'react';
 import { ConfigurableLink } from '@openmrs/esm-framework';
 import styles from './quick-actions.scss';
 
 export interface QuickActionTileProps {
   label: string;
-  Icon: typeof Add;
+  /** A styleguide icon, or a Carbon one where the styleguide has no such glyph. */
+  Icon: JSXElementConstructor<{ size: number }>;
   subtitle?: string;
   /** A last line set apart from the subtitle, seen but not read out: the page says it once for every tile. */
   footer?: string;

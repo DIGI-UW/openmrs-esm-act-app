@@ -1,8 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Tile } from '@carbon/react';
-import { ArrowRight, ChevronDown, ChevronUp } from '@carbon/react/icons';
-import { ConfigurableLink } from '@openmrs/esm-framework';
+import { ArrowRightIcon, ChevronDownIcon, ChevronUpIcon, ConfigurableLink } from '@openmrs/esm-framework';
 import styles from './act-home-card.scss';
 
 /**
@@ -35,7 +34,7 @@ export function ActHomeCard({
           {link && (
             <ConfigurableLink to={link.to} className={styles.link}>
               {link.label}
-              <ArrowRight size={16} aria-hidden="true" />
+              <ArrowRightIcon size={16} />
             </ConfigurableLink>
           )}
           {onToggle && (
@@ -43,7 +42,9 @@ export function ActHomeCard({
               kind="ghost"
               size="sm"
               hasIconOnly
-              renderIcon={collapsed ? ChevronDown : ChevronUp}
+              renderIcon={(props) =>
+                collapsed ? <ChevronDownIcon size={16} {...props} /> : <ChevronUpIcon size={16} {...props} />
+              }
               iconDescription={
                 collapsed
                   ? t('expandSection', 'Expand {{section}}', { section: title })

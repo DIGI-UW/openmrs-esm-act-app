@@ -16,8 +16,16 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import { Add, Edit } from '@carbon/react/icons';
-import { isDesktop, FacilityPictogram, launchWorkspace2, useConfig, useLayoutType } from '@openmrs/esm-framework';
+import {
+  AddIcon,
+  EditIcon,
+  getCoreTranslation,
+  isDesktop,
+  FacilityPictogram,
+  launchWorkspace2,
+  useConfig,
+  useLayoutType,
+} from '@openmrs/esm-framework';
 import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { type Config } from '../config-schema';
 import { restErrorMessage } from '../rest-error-message';
@@ -71,14 +79,7 @@ export default function Clinics() {
     );
   } else if (isLoading) {
     body = (
-      <DataTableSkeleton
-        role="progressbar"
-        zebra
-        columnCount={6}
-        rowCount={5}
-        showHeader={false}
-        showToolbar={false}
-      />
+      <DataTableSkeleton role="progressbar" zebra columnCount={6} rowCount={5} showHeader={false} showToolbar={false} />
     );
   } else if (!clinics.length) {
     body = <TableEmptyState message={t('noClinics', 'There are no clinics to display')} />;
@@ -95,7 +96,7 @@ export default function Clinics() {
               <TableHeader>{t('level', 'Level')}</TableHeader>
               <TableHeader>{t('parentClinic', 'Parent clinic')}</TableHeader>
               <TableHeader>{t('status', 'Status')}</TableHeader>
-              <TableHeader aria-label={t('actions', 'Actions')} />
+              <TableHeader aria-label={getCoreTranslation('actions')} />
             </TableRow>
           </TableHead>
           <TableBody>
@@ -115,7 +116,7 @@ export default function Clinics() {
                     kind="ghost"
                     size="sm"
                     hasIconOnly
-                    renderIcon={Edit}
+                    renderIcon={(props) => <EditIcon size={16} {...props} />}
                     iconDescription={t('editClinic', 'Edit clinic')}
                     onClick={() => launchWorkspace2('act-clinic-form-workspace', { clinicUuid: clinic.uuid })}
                   />
@@ -171,7 +172,7 @@ export default function Clinics() {
           <Button
             kind="primary"
             size="md"
-            renderIcon={Add}
+            renderIcon={(props) => <AddIcon size={16} {...props} />}
             onClick={() => launchWorkspace2('act-clinic-form-workspace', { clinicUuid: undefined })}
           >
             {t('addClinic', 'Add clinic')}

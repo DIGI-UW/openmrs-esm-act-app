@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, Form, InlineNotification, Select, SelectItem, TextInput } from '@carbon/react';
-import { showSnackbar, useConfig, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import {
+  getCoreTranslation,
+  showSnackbar,
+  useConfig,
+  Workspace2,
+  type Workspace2DefinitionProps,
+} from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { RecordLoading } from '../record-loading.component';
 import { restErrorMessage } from '../rest-error-message';
@@ -185,10 +191,10 @@ function ClinicFormBody({ clinic, clinics, mutate, closeWorkspace }: ClinicFormB
         </div>
         <ButtonSet>
           <Button className={formStyles.button} kind="secondary" onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={formStyles.button} kind="primary" disabled={saving || !tagUuids} onClick={submit}>
-            {saving ? t('saving', 'Saving...') : t('save', 'Save')}
+            {saving ? t('saving', 'Saving...') : getCoreTranslation('save')}
           </Button>
         </ButtonSet>
       </Form>

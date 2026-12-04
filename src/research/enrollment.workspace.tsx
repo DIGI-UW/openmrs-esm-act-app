@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, Form, InlineNotification, Select, SelectItem, Stack, TextInput } from '@carbon/react';
 import {
+  getCoreTranslation,
   OpenmrsDatePicker,
   parseDate,
   showSnackbar,
@@ -200,10 +201,10 @@ function EnrollmentForm({ patientUuid, studies, enrollment, mutate, closeWorkspa
         </Stack>
         <ButtonSet>
           <Button className={styles.button} kind="secondary" onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={styles.button} kind="primary" disabled={saving} onClick={submit}>
-            {saving ? t('saving', 'Saving...') : t('save', 'Save')}
+            {saving ? t('saving', 'Saving...') : getCoreTranslation('save')}
           </Button>
         </ButtonSet>
       </Form>

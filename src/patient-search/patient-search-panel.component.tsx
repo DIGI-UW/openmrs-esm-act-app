@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineNotification, Search, SkeletonText } from '@carbon/react';
-import { Close } from '@carbon/react/icons';
-import { navigate, useDebounce } from '@openmrs/esm-framework';
+import { CloseIcon, navigate, useDebounce } from '@openmrs/esm-framework';
 import { patientChartUrl } from '../patient-chart-url';
 import {
   type SearchedPatient,
@@ -98,7 +97,7 @@ export function PatientSearchPanel({ onClose, onSelect, label, children }: Patie
         <Button
           kind="ghost"
           hasIconOnly
-          renderIcon={Close}
+          renderIcon={(props) => <CloseIcon size={16} {...props} />}
           iconDescription={t('closeSearch', 'Close search')}
           disabled={Boolean(busy)}
           onClick={onClose}

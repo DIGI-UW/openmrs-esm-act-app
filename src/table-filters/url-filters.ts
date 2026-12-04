@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDebounce } from '@openmrs/esm-framework';
 
 /** A screen's opening filters, or 'pending' while they are still being worked out. */
 export type FilterDefaults<K extends string> = Partial<Record<K, string>> | 'pending';
@@ -44,6 +45,22 @@ export function useUrlFilters<K extends string>(keys: ReadonlyArray<K>, defaults
   const awaitingDefaults = useRef(!ready && urlHasNone(keys));
   const defaultedKeys = ready ? (Object.keys(defaults) as Array<K>) : [];
 
+  // The URL follows the filters a moment after typing stops, as each write reroutes every single-spa app.
+  const settled = useDebounce(filters);
+  // Declared before the defaults are applied, so the render that brings them still sees them awaited.
+  useEffect(() => {
+    // Until the defaults are applied, an empty filter cannot tell All from unset, so the URL waits.
+    if (!ready || awaitingDefaults.current) {
+      return;
+    }
+    const url = urlWithFilters(keys, settled, defaultedKeys);
+    if (url !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, '', url);
+    }
+    // defaultedKeys is rebuilt each render; ready says when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled, keys, ready]);
+
   useEffect(() => {
     if (ready && awaitingDefaults.current) {
       awaitingDefaults.current = false;
@@ -52,23 +69,6 @@ export function useUrlFilters<K extends string>(keys: ReadonlyArray<K>, defaults
     // The defaults' contents, not their identity, decide; they settle once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
-
-  // The URL follows the filters a moment after typing stops, as each write reroutes every single-spa app.
-  useEffect(() => {
-    // Until the defaults are known, an empty filter cannot tell All from unset, so the URL is left alone.
-    if (!ready) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      const url = urlWithFilters(keys, filters, defaultedKeys);
-      if (url !== `${window.location.pathname}${window.location.search}`) {
-        window.history.replaceState(window.history.state, '', url);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-    // defaultedKeys is rebuilt each render; ready says when it changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, keys, ready]);
 
   // Following the screen's nav link again resets its URL, and with it the filters.
   useEffect(() => {

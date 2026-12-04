@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import {
@@ -18,7 +17,14 @@ import {
   TextInput,
   Tile,
 } from '@carbon/react';
-import { DataEntryPictogram, showSnackbar, useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
+import {
+  DataEntryPictogram,
+  getCoreTranslation,
+  showSnackbar,
+  useConfig,
+  userHasAccess,
+  useSession,
+} from '@openmrs/esm-framework';
 import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { type Config } from '../config-schema';
 import { PRIVILEGE_ENTER_SCREENING_COUNTS } from '../constants';
@@ -294,10 +300,10 @@ export default function ScreeningCounts() {
         {mayEnter && (
           <div className={styles.actions}>
             <Button kind="primary" disabled={saving || hasErrors} onClick={save}>
-              {t('saveMonth', 'Save {{month}}', { month: dayjs(`${month}-01`).format('MMMM') })}
+              {t('saveMonth', 'Save {{month}}', { month: monthName(month, { year: false }) })}
             </Button>
             <Button kind="secondary" disabled={saving} onClick={reset}>
-              {t('cancel', 'Cancel')}
+              {getCoreTranslation('cancel')}
             </Button>
           </div>
         )}

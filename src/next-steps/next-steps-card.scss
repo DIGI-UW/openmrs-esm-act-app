@@ -36,6 +36,7 @@
 
     .icon {
       fill: colors.$blue-60;
+      --omrs-icon-fill: #{colors.$blue-60};
     }
   }
 
@@ -44,6 +45,7 @@
 
     .icon {
       fill: $act-risk;
+      --omrs-icon-fill: #{$act-risk};
     }
 
     .title {
@@ -55,6 +57,7 @@
 .icon {
   flex-shrink: 0;
   fill: $text-02;
+  --omrs-icon-fill: #{$text-02};
 }
 
 .text {
@@ -90,5 +93,6 @@
 
   svg {
     fill: colors.$green-50;
+    --omrs-icon-fill: #{colors.$green-50};
   }
 }

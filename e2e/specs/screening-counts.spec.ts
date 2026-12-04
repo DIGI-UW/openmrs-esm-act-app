@@ -21,11 +21,14 @@ for (const { role, monthBack } of [
       const screened = randomScreened();
       const children = Math.floor(screened / 2);
       const adolescents = Math.floor(screened / 4);
+      let monthLabel = '';
 
       await test.step('When I open Screening counts at my clinic and pick a month', async () => {
         await screeningPage.goto();
         await expect(screeningPage.clinic()).toHaveValue(e2ePrimaryCareClinic.uuid);
-        await screeningPage.month().selectOption({ label: month.format('MMMM YYYY') });
+        await screeningPage.month().selectOption(month.format('YYYY-MM'));
+        monthLabel = await screeningPage.month().locator('option:checked').innerText();
+        expect(monthLabel).toMatch(new RegExp(`^\\S+ ${month.format('YYYY')}$`));
       });
 
       await test.step('And I enter school counts that add up and save', async () => {
@@ -42,13 +45,13 @@ for (const { role, monthBack } of [
 
       await test.step('Then the month is saved', async () => {
         await expect(
-          page.getByText(`Screening counts for ${e2ePrimaryCareClinic.name}, ${month.format('MMMM YYYY')} saved`),
+          page.getByText(`Screening counts for ${e2ePrimaryCareClinic.name}, ${monthLabel} saved`),
         ).toBeVisible();
       });
 
       await test.step('And the counts are there when the page is opened again', async () => {
         await screeningPage.goto();
-        await screeningPage.month().selectOption({ label: month.format('MMMM YYYY') });
+        await screeningPage.month().selectOption(month.format('YYYY-MM'));
         await expect(screeningPage.count('School', 'Screened')).toHaveValue(String(screened));
         await expect(screeningPage.count('School', 'Positive')).toHaveValue('2');
         await expect(page.getByText(/Not entered yet/)).toBeHidden();
@@ -95,7 +98,7 @@ test.describe('As cl', () => {
 
     await test.step('When I enter counts that add up and save', async () => {
       await screeningPage.goto();
-      await screeningPage.month().selectOption({ label: monthsAgo(5).format('MMMM YYYY') });
+      await screeningPage.month().selectOption(monthsAgo(5).format('YYYY-MM'));
       await screeningPage.fillSetting('Community', { Screened: 4, 'Children 0-9': 4 });
       await screeningPage.saveButton().click();
     });
@@ -128,7 +131,7 @@ for (const role of ['cc', 'ga'] as Array<ActRole>) {
       await test.step('When I open that month', async () => {
         await screeningPage.goto();
         await screeningPage.clinic().selectOption(e2ePrimaryCareClinic.uuid);
-        await screeningPage.month().selectOption({ label: month.format('MMMM YYYY') });
+        await screeningPage.month().selectOption(month.format('YYYY-MM'));
       });
 
       await test.step('Then I see the counts, with nothing to edit and no Save', async () => {

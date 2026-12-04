@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
-import { Download } from '@carbon/react/icons';
-import { formatDate, launchWorkspace2, showSnackbar, UserHasAccess } from '@openmrs/esm-framework';
+import { DownloadIcon, formatDate, launchWorkspace2, showSnackbar, UserHasAccess } from '@openmrs/esm-framework';
 import { PRIVILEGE_EXPORT_LISTS } from '../constants';
 import { recordDownload } from '../logs/logs.resource';
 import { restErrorMessage } from '../rest-error-message';
@@ -184,7 +183,7 @@ export function DashboardExportButton({
       <Button
         kind="primary"
         size="md"
-        renderIcon={Download}
+        renderIcon={(props) => <DownloadIcon size={16} {...props} />}
         disabled={busy}
         onClick={() =>
           launchWorkspace2('act-dashboard-export-workspace', {

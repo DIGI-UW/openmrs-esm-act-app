@@ -7,7 +7,7 @@ export function useClinicText() {
   return useMemo(() => {
     const levels: Record<string, string> = {
       Tertiary: t('tertiary', 'Tertiary'),
-      District: t('district', 'District'),
+      District: t('districtLevel', 'District'),
       Community: t('community', 'Community'),
     };
     const types: Record<string, string> = {

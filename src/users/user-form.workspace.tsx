@@ -11,7 +11,7 @@ import {
   RadioButtonGroup,
   TextInput,
 } from '@carbon/react';
-import { showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { getCoreTranslation, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { RecordLoading } from '../record-loading.component';
 import { restErrorMessage } from '../rest-error-message';
 import {
@@ -147,15 +147,15 @@ function UserFormBody({ user, mutate, closeWorkspace }: UserFormBodyProps) {
           {!user && (
             <>
               <RadioButtonGroup
-                legendText={t('sex', 'Sex')}
+                legendText={getCoreTranslation('sex')}
                 name="user-sex"
                 valueSelected={form.gender}
                 invalid={Boolean(shown('gender'))}
                 invalidText={shown('gender')}
                 onChange={(value) => change({ gender: String(value) })}
               >
-                <RadioButton id="user-sex-f" labelText={t('female', 'Female')} value="F" />
-                <RadioButton id="user-sex-m" labelText={t('male', 'Male')} value="M" />
+                <RadioButton id="user-sex-f" labelText={getCoreTranslation('female')} value="F" />
+                <RadioButton id="user-sex-m" labelText={getCoreTranslation('male')} value="M" />
               </RadioButtonGroup>
               <TextInput
                 id="user-username"
@@ -247,10 +247,10 @@ function UserFormBody({ user, mutate, closeWorkspace }: UserFormBodyProps) {
         </div>
         <ButtonSet>
           <Button className={formStyles.button} kind="secondary" onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={formStyles.button} kind="primary" disabled={saving} onClick={submit}>
-            {saving ? t('saving', 'Saving...') : t('save', 'Save')}
+            {saving ? t('saving', 'Saving...') : getCoreTranslation('save')}
           </Button>
         </ButtonSet>
       </Form>

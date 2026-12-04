@@ -24,6 +24,7 @@ import {
 } from '@carbon/react';
 import {
   formatDate,
+  getCoreTranslation,
   OpenmrsDatePicker,
   ReportsPictogram,
   useConfig,
@@ -628,7 +629,7 @@ function Figures({
   const diagnosisNames: Record<string, string> = {
     'Rheumatic Heart Disease/Rheumatic Fever': t('rhd', 'RHD'),
     'Congenital heart disease': t('congenital', 'Congenital'),
-    'Other heart disease': t('other', 'Other'),
+    'Other heart disease': t('otherDisease', 'Other'),
   };
   const byBreakdown = (breakdown: string, column: string) =>
     diagnosesReport.rows
@@ -728,8 +729,8 @@ function Figures({
       ),
     ),
     ...loaded({ ...demographicReport, ...categoryError }, () => [
-      ...countRows(activeName, withCategory(t('sex', 'Sex')), demographics.sex, asOf),
-      ...countRows(activeName, withCategory(t('age', 'Age')), demographics.age, asOf),
+      ...countRows(activeName, withCategory(getCoreTranslation('sex')), demographics.sex, asOf),
+      ...countRows(activeName, withCategory(getCoreTranslation('age')), demographics.age, asOf),
       ...countRows(activeName, withCategory(t('disease', 'Disease')), demographics.category, asOf),
     ]),
     ...loaded(waitlistReport, () => [
@@ -925,9 +926,9 @@ function Figures({
         >
           <div className={styles.columns}>
             <div>
-              <h4 className={styles.subheading}>{t('sex', 'Sex')}</h4>
+              <h4 className={styles.subheading}>{getCoreTranslation('sex')}</h4>
               <CountsDonut
-                name={t('sex', 'Sex')}
+                name={getCoreTranslation('sex')}
                 counts={demographics.sex}
                 centre={t('activeCentre', 'active')}
                 testId="dashboard-sex"
@@ -936,9 +937,9 @@ function Figures({
               />
             </div>
             <div>
-              <h4 className={styles.subheading}>{t('age', 'Age')}</h4>
+              <h4 className={styles.subheading}>{getCoreTranslation('age')}</h4>
               <Columns
-                name={t('age', 'Age')}
+                name={getCoreTranslation('age')}
                 counts={demographics.age}
                 testId="dashboard-age"
                 figureOf={registrantsBy('age')}
@@ -1278,6 +1279,10 @@ function ScreeningFromRegistrations({
   const { rows } = report;
   const registered = Number(rows.find((row) => row.breakdown === 'total')?.patients ?? 0);
   const female = Number(rows.find((row) => row.breakdown === 'female')?.patients ?? 0);
+  // Core's other is the gender word, so the detection answer keeps an ACT key of its own.
+  const detected = inOrder(rows, 'detected', detectionOrder).map((count) =>
+    count.label === 'Other' ? { ...count, name: t('otherDetection', 'Other') } : count,
+  );
   const pickDate = (key: 'start' | 'end') => (date: Date) => {
     const day = date && dayjs(date).format('YYYY-MM-DD');
     if (day && day >= earliestAsOf) {
@@ -1296,7 +1301,7 @@ function ScreeningFromRegistrations({
             '',
             [
               { label: t('registered', 'Registered'), value: registered },
-              { label: t('female', 'Female'), value: female },
+              { label: getCoreTranslation('female'), value: female },
             ],
             period,
           ),
@@ -1307,12 +1312,7 @@ function ScreeningFromRegistrations({
             inOrder(rows, 'age', registrationAgeOrder),
             period,
           ),
-          ...countRows(
-            section,
-            t('caseDetectedBy', 'Case detected by'),
-            inOrder(rows, 'detected', detectionOrder),
-            period,
-          ),
+          ...countRows(section, t('caseDetectedBy', 'Case detected by'), detected, period),
         ],
     report.isLoading || pending,
     { registeredFrom: start, registeredTo: end },
@@ -1371,7 +1371,7 @@ function ScreeningFromRegistrations({
               <span className={styles.tileValue}>{registered}</span>
             </Tile>
             <Tile className={styles.tile} data-testid="dashboard-registration-tile">
-              <span className={styles.tileLabel}>{t('female', 'Female')}</span>
+              <span className={styles.tileLabel}>{getCoreTranslation('female')}</span>
               <span className={styles.tileValue}>{share(female, registered)}%</span>
             </Tile>
           </div>
@@ -1388,7 +1388,7 @@ function ScreeningFromRegistrations({
           <h4 className={styles.subheading}>{t('caseDetectedBy', 'Case detected by')}</h4>
           <CountsDonut
             name={t('caseDetectedBy', 'Case detected by')}
-            counts={inOrder(rows, 'detected', detectionOrder)}
+            counts={detected}
             centre={t('registeredCentre', 'registered')}
             testId="dashboard-detected"
           />
@@ -1502,7 +1502,7 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
           ),
           ...countRows(
             section,
-            t('age', 'Age'),
+            getCoreTranslation('age'),
             [
               { label: metricLabel.children, value: summary.children ?? 0 },
               { label: metricLabel.adolescents, value: summary.adolescents ?? 0 },
@@ -1600,7 +1600,7 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
           />
         </div>
         <div>
-          <h4 className={styles.subheading}>{t('age', 'Age')}</h4>
+          <h4 className={styles.subheading}>{getCoreTranslation('age')}</h4>
           <Bars
             withShares
             counts={[

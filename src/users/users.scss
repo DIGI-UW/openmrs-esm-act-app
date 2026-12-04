@@ -40,6 +40,11 @@
 .actions {
   white-space: nowrap;
   text-align: right;
+
+  // The styleguide draws a ghost button's icon in the button's colour, so the Carbon icons beside them match.
+  :global(.cds--btn--ghost:not([disabled])) svg {
+    fill: currentColor;
+  }
 }
 
 .form {

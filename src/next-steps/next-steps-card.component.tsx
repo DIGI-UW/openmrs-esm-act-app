@@ -1,25 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, SkeletonText, Tag } from '@carbon/react';
-import {
-  Activity,
-  CheckmarkFilled,
-  Chemistry,
-  Hospital,
-  Medication,
-  Pills,
-  Stethoscope,
-  UserFollow,
-  UserMultiple,
-  WarningFilled,
-} from '@carbon/react/icons';
+import { Hospital, Pills, Stethoscope, UserMultiple, WarningFilled } from '@carbon/react/icons';
 import { useSWRConfig } from 'swr';
 import {
+  ActivityIcon,
   CardHeader,
+  CheckmarkFilledIcon,
+  ChemistryIcon,
   launchWorkspace2,
+  MedicationIcon,
   showSnackbar,
   useConfig,
   usePatient,
+  UserFollowIcon,
   useSession,
   userHasAccess,
 } from '@openmrs/esm-framework';
@@ -34,13 +28,13 @@ import cardStyles from '../styles/summary-card.scss';
 import styles from './next-steps-card.scss';
 
 const icons = {
-  bpg: Medication,
+  bpg: MedicationIcon,
   oral: Pills,
   consult: Stethoscope,
-  echo: Activity,
+  echo: ActivityIcon,
   procedures: Hospital,
-  inr: Chemistry,
-  refer: UserFollow,
+  inr: ChemistryIcon,
+  refer: UserFollowIcon,
   pregnancy: UserMultiple,
 };
 
@@ -167,7 +161,7 @@ export default function NextStepsCard({ patientUuid }: { patientUuid: string }) 
         <ul className={styles.steps}>
           {steps.map((step) => {
             const alert = step.alert && !step.done;
-            const Icon = alert ? WarningFilled : (icons[step.key] ?? Activity);
+            const Icon = icons[step.key] ?? ActivityIcon;
             return (
               <li
                 key={step.key}
@@ -176,12 +170,11 @@ export default function NextStepsCard({ patientUuid }: { patientUuid: string }) 
                 data-alert={alert ? 'true' : undefined}
                 data-done={step.done ? 'true' : undefined}
               >
-                <Icon
-                  size={20}
-                  className={styles.icon}
-                  aria-hidden
-                  data-testid={alert ? 'step-alert-icon' : undefined}
-                />
+                {alert ? (
+                  <WarningFilled size={20} className={styles.icon} aria-hidden data-testid="step-alert-icon" />
+                ) : (
+                  <Icon size={20} className={styles.icon} />
+                )}
                 <div className={styles.text}>
                   <span className={styles.title}>
                     {step.title}
@@ -200,7 +193,7 @@ export default function NextStepsCard({ patientUuid }: { patientUuid: string }) 
                 </div>
                 {step.done ? (
                   <span className={styles.completed}>
-                    <CheckmarkFilled size={16} aria-hidden />
+                    <CheckmarkFilledIcon size={16} />
                     {t('completed', 'Completed')}
                   </span>
                 ) : step.key === 'refer' ? (

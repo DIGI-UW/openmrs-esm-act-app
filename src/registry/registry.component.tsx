@@ -18,6 +18,7 @@ import {
 } from '@carbon/react';
 import {
   formatDate,
+  getCoreTranslation,
   isDesktop,
   navigate,
   PatientListsPictogram,
@@ -139,8 +140,8 @@ function RegistryTable() {
     { header: t('actId', 'ACT ID'), text: text('rhd_id') },
     { header: t('alternateId', 'Alternate ID'), text: text('external_id') },
     { header: t('nationalId', 'National ID'), text: text('national_id') },
-    { header: t('age', 'Age'), text: text('age_years') },
-    { header: t('sex', 'Sex'), text: text('sex') },
+    { header: getCoreTranslation('age'), text: text('age_years') },
+    { header: getCoreTranslation('sex'), text: text('sex') },
     { header: t('diagnosisCategory', 'Diagnosis category'), text: text('diagnosis_category') },
     { header: t('diagnosisDetails', 'Diagnosis details'), text: text('diagnosis_details') },
     { header: t('prophylaxisRegimen', 'Prophylaxis regimen'), text: text('prophylaxis_regimen') },

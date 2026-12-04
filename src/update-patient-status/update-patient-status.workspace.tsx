@@ -16,6 +16,7 @@ import {
 } from '@carbon/react';
 import {
   formatDate,
+  getCoreTranslation,
   parseDate,
   restBaseUrl,
   showSnackbar,
@@ -262,7 +263,7 @@ export default function UpdatePatientStatusWorkspace({
               subtitle={restErrorMessage(error)}
             />
           ) : isLoading ? (
-            <InlineLoading description={t('loading', 'Loading')} />
+            <InlineLoading description={getCoreTranslation('loading')} />
           ) : (
             <>
               <dl className={styles.current} data-testid="current-status">
@@ -363,15 +364,15 @@ export default function UpdatePatientStatusWorkspace({
         <ButtonSet className={styles.footer}>
           {passive ? (
             <Button className={styles.button} kind="secondary" onClick={() => closeWorkspace()}>
-              {t('close', 'Close')}
+              {getCoreTranslation('close')}
             </Button>
           ) : (
             <>
               <Button className={styles.button} kind="secondary" disabled={saving} onClick={() => closeWorkspace()}>
-                {t('cancel', 'Cancel')}
+                {getCoreTranslation('cancel')}
               </Button>
               <Button className={styles.button} kind="primary" disabled={!valid} onClick={save}>
-                {t('save', 'Save')}
+                {getCoreTranslation('save')}
               </Button>
             </>
           )}

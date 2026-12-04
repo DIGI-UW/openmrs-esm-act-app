@@ -17,6 +17,7 @@ import {
   EmptyCard,
   ErrorState,
   formatDate,
+  getCoreTranslation,
   isDesktop,
   useConfig,
   useLayoutType,
@@ -119,12 +120,7 @@ export default function InrReviews({ patientUuid }: { patientUuid: string }) {
         )}
       </CardHeader>
       {isLoading ? (
-        <DataTableSkeleton
-          role="progressbar"
-          columnCount={columns.length}
-          showHeader={false}
-          showToolbar={false}
-        />
+        <DataTableSkeleton role="progressbar" columnCount={columns.length} showHeader={false} showToolbar={false} />
       ) : (
         <div className={styles.tableContainer}>
           {readings.length > 0 && (
@@ -138,7 +134,7 @@ export default function InrReviews({ patientUuid }: { patientUuid: string }) {
                 {columns.map((column) => (
                   <TableHeader key={column.header}>{column.header}</TableHeader>
                 ))}
-                {record?.edit && <TableHeader aria-label={t('edit', 'Edit')} />}
+                {record?.edit && <TableHeader aria-label={getCoreTranslation('edit')} />}
               </TableRow>
             </TableHead>
             <TableBody>

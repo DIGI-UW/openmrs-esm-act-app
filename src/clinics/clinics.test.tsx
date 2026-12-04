@@ -110,7 +110,7 @@ describe('Clinics', () => {
     renderPage();
     await rows();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add clinic' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add clinic\b/ }));
     expect(launchWorkspace2).toHaveBeenLastCalledWith('act-clinic-form-workspace', { clinicUuid: undefined });
     await userEvent.click(within(await rowOf('Amach HCIV')).getByRole('button', { name: 'Edit clinic' }));
     expect(launchWorkspace2).toHaveBeenLastCalledWith('act-clinic-form-workspace', { clinicUuid: 'amach' });
@@ -123,14 +123,14 @@ describe('Clinics', () => {
     const propsOfLaunch = () => vi.mocked(launchWorkspace2).mock.lastCall[1] as Record<string, unknown>;
     await rows();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add clinic' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add clinic\b/ }));
     const add = propsOfLaunch();
     await userEvent.click(within(await rowOf('Amach HCIV')).getByRole('button', { name: 'Edit clinic' }));
     const edit = propsOfLaunch();
 
     expect(restoresOpenWorkspace(add, edit)).toBe(false);
     expect(restoresOpenWorkspace(edit, add)).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Add clinic' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add clinic\b/ }));
     expect(restoresOpenWorkspace(add, propsOfLaunch())).toBe(true);
   });
 });

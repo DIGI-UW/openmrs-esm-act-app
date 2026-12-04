@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@carbon/react';
-import { ConfigurableLink, isDesktop, navigate, useLayoutType } from '@openmrs/esm-framework';
+import { ConfigurableLink, getCoreTranslation, isDesktop, navigate, useLayoutType } from '@openmrs/esm-framework';
 import { patientChartUrl } from '../patient-chart-url';
 import { diagnosis } from '../reports/diagnosis';
 import { type ReportRow } from '../reports/report-dataset.resource';
@@ -244,7 +244,7 @@ function WorklistRows({ title, csvName, entries, isLoading, error, action }: Wor
                       {column.header}
                     </TableHeader>
                   ))}
-                  <TableHeader aria-label={t('actions', 'Actions')} />
+                  <TableHeader aria-label={getCoreTranslation('actions')} />
                 </TableRow>
               </TableHead>
               <TableBody>

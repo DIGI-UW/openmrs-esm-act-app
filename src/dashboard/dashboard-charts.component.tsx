@@ -2,6 +2,7 @@ import React, { useContext, useRef, useState } from 'react';
 import { Link } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { DonutChart, ScaleTypes, SimpleBarChart, TruncationTypes } from '@carbon/charts-react';
+import { getCoreTranslation } from '@openmrs/esm-framework';
 import { type Count, cascadeShares, share } from './dashboard-counts';
 import { type Figure, FigureLinks } from './dashboard-figure';
 import styles from './dashboard.scss';
@@ -90,9 +91,9 @@ export function useCountName() {
     'Congenital heart disease': t('congenitalHeartDisease', 'Congenital heart disease'),
     'Other heart disease': t('otherHeartDisease', 'Other heart disease'),
     Normal: t('normal', 'Normal'),
-    Female: t('female', 'Female'),
-    Male: t('male', 'Male'),
-    Other: t('other', 'Other'),
+    Female: getCoreTranslation('female'),
+    Male: getCoreTranslation('male'),
+    Other: getCoreTranslation('other'),
     'Not recorded': t('notRecorded', 'Not recorded'),
     'Age unknown': t('ageUnknown', 'Age unknown'),
     School: t('school', 'School'),

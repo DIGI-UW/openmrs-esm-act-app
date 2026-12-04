@@ -1,7 +1,7 @@
 import React from 'react';
 import { InlineLoading, InlineNotification } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
-import { Workspace2 } from '@openmrs/esm-framework';
+import { getCoreTranslation, Workspace2 } from '@openmrs/esm-framework';
 
 interface RecordLoadingProps {
   title: string;
@@ -24,7 +24,7 @@ export function RecordLoading({ title, settled, notFound }: RecordLoadingProps) 
           title={notFound}
         />
       ) : (
-        <InlineLoading description={t('loading', 'Loading...')} />
+        <InlineLoading description={getCoreTranslation('loading')} />
       )}
     </Workspace2>
   );

@@ -125,7 +125,7 @@ describe('Studies', () => {
     expect(await studyRow('ARC')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Create study/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rename study' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Download CSV' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Download CSV\b/ })).not.toBeInTheDocument();
   });
 
   it('opens the study form to create a study', async () => {
@@ -211,7 +211,7 @@ describe('Studies', () => {
     backendAnswers();
     renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await vi.waitFor(() => expect(downloadCsv).toHaveBeenCalled());
     const [, headers, rows] = vi.mocked(downloadCsv).mock.lastCall;
@@ -243,7 +243,7 @@ describe('Studies', () => {
     expect(patientCell).toHaveTextContent('Herman Muherezarhd00037');
     expect(within(patientCell).getByRole('link', { name: 'Herman Muhereza' })).toBeInTheDocument();
     expect(within(filtered).queryByRole('columnheader', { name: 'ACT ID' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Download CSV\b/ })).toBeEnabled();
   });
 
   it("opens a study's participants from its row", async () => {

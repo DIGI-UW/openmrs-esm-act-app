@@ -110,8 +110,8 @@ describe('NextStepsCard', () => {
     expect(screen.getByText('Next steps for this visit')).toBeInTheDocument();
     expect(screen.getByText('Forms show up here only when Grace needs them')).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      'Give BPG injectionOverdue: was due 03-Oct-2026Record BPG',
-      'EchocardiogramNo echocardiogram recordedEnter result',
+      'MedicationIconGive BPG injectionOverdue: was due 03-Oct-2026Record BPG',
+      'ActivityIconEchocardiogramNo echocardiogram recordedEnter result',
     ]);
   });
 

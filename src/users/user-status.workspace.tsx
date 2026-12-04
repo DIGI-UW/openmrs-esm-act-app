@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, Form, InlineNotification } from '@carbon/react';
-import { showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { getCoreTranslation, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { RecordLoading } from '../record-loading.component';
 import { restErrorMessage } from '../rest-error-message';
 import { type ActUser, disableUser, enableUser, fullName, useUsers } from './users.resource';
@@ -82,7 +82,7 @@ function UserStatusForm({
         </div>
         <ButtonSet>
           <Button className={formStyles.button} kind="secondary" onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={formStyles.button} kind={enable ? 'primary' : 'danger'} disabled={saving} onClick={submit}>
             {saving ? t('saving', 'Saving...') : enable ? t('enable', 'Enable') : t('disable', 'Disable')}

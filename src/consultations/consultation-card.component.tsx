@@ -7,6 +7,7 @@ import {
   ConfigurableLink,
   EditIcon,
   formatDate,
+  getCoreTranslation,
   parseDate,
   useConfig,
 } from '@openmrs/esm-framework';
@@ -110,7 +111,7 @@ export default function ConsultationCard({ patientUuid }: { patientUuid: string 
                     aria-label={t('editLastConsultation', 'Edit last consultation')}
                     onClick={() => start.edit(last.uuid)}
                   >
-                    {t('edit', 'Edit')}
+                    {getCoreTranslation('edit')}
                   </Button>
                 )}
                 {field.id === 'diagnosis' && mayUpdateDiagnosis && (

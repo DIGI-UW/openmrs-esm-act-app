@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react';
-import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
+import { getCoreTranslation, isDesktop, useLayoutType } from '@openmrs/esm-framework';
 import { type ReportRow } from '../reports/report-dataset.resource';
 import { adherence, type DueColumn, dueColumns, firstDoseDue, lowAdherence } from './due-list';
 import { RecordDoseAction, type RecordDose } from './record-dose.component';
@@ -61,7 +61,7 @@ export function DueForProphylaxisTable({
               {columns.map((column) => (
                 <TableHeader key={column.key}>{column.header}</TableHeader>
               ))}
-              <TableHeader aria-label={t('actions', 'Actions')} />
+              <TableHeader aria-label={getCoreTranslation('actions')} />
             </TableRow>
           </TableHead>
           <TableBody>

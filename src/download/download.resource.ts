@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
 import { type TFunction } from 'i18next';
-import { type FetchResponse, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { type FetchResponse, getCoreTranslation, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 
 export interface DownloadForm {
   uuid: string;
@@ -109,8 +109,8 @@ export const patientFieldLabels = (t: TFunction): Record<PatientField, string> =
   birthDate: t('birthDate', 'Birth date'),
   identifiers: t('idNumbers', 'ID numbers'),
   phones: t('phoneNumbers', 'Phone numbers'),
-  sex: t('sex', 'Sex'),
-  age: t('age', 'Age'),
+  sex: getCoreTranslation('sex'),
+  age: getCoreTranslation('age'),
 });
 
 /**

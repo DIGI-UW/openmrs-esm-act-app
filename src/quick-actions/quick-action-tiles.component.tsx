@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ArrowUpRight, Pills, UserRole } from '@carbon/react/icons';
 import {
-  ArrowUpRight,
-  ChartLine,
-  Chemistry,
-  Medication,
-  Pills,
-  Search,
-  Settings,
-  UserFollow,
-  UserRole,
-} from '@carbon/react/icons';
-import { ConfigurableLink, useConfig } from '@openmrs/esm-framework';
+  ChartLineIcon,
+  ChemistryIcon,
+  ConfigurableLink,
+  MedicationIcon,
+  SearchIcon,
+  SettingsIcon,
+  useConfig,
+  UserFollowIcon,
+} from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { EnterProphylaxisSearch } from '../enter-prophylaxis/enter-prophylaxis.component';
 import { patientsOnProphylaxisDashboardMeta } from '../enter-prophylaxis/patients-on-prophylaxis.meta';
@@ -27,7 +26,7 @@ export function RegisterPatientAction() {
   const { quickActions } = useConfig<Config>();
   return (
     <QuickActionTile
-      Icon={UserFollow}
+      Icon={UserFollowIcon}
       label={t('registerPatient', 'Register patient')}
       subtitle={t('startSomeoneOnCare', 'Start someone on care')}
       to={quickActions.registerPatientUrl}
@@ -41,7 +40,7 @@ export function FindPatientAction() {
   const { quickActions } = useConfig<Config>();
   const [open, setOpen] = useState(false);
   const tile = {
-    Icon: Search,
+    Icon: SearchIcon,
     label: t('findPatient', 'Find a patient'),
     subtitle: t('nameOrActId', 'Name or ACT ID'),
   };
@@ -75,7 +74,7 @@ export function RecordBpgAction() {
   return (
     <RecordProphylaxis
       prophylaxis="bpg"
-      Icon={Medication}
+      Icon={MedicationIcon}
       label={t('recordBpgInjection', 'Record BPG injection')}
       subtitle={t('benzathinePenicillinG', 'Benzathine penicillin G')}
     />
@@ -137,7 +136,7 @@ export function FacilityReportAction() {
   const { dataClerkQuickActions } = useConfig<Config>();
   return (
     <QuickActionTile
-      Icon={ChartLine}
+      Icon={ChartLineIcon}
       label={t('facilityReport', 'Facility report')}
       subtitle={t('monthlyQuarterly', 'Monthly · quarterly')}
       to={dataClerkQuickActions.facilityReportUrl}
@@ -150,7 +149,7 @@ export function FormsAndSitesAction() {
   const { instanceAdminQuickActions } = useConfig<Config>();
   return (
     <QuickActionTile
-      Icon={Settings}
+      Icon={SettingsIcon}
       label={t('formsAndSites', 'Forms & sites')}
       subtitle={t('configureInstance', 'Configure instance')}
       to={instanceAdminQuickActions.formsAndSitesUrl}
@@ -179,7 +178,7 @@ export function ResearchParticipationAction() {
   const { instanceAdminQuickActions } = useConfig<Config>();
   return (
     <QuickActionTile
-      Icon={Chemistry}
+      Icon={ChemistryIcon}
       label={t('studies', 'Studies')}
       subtitle={t('governedOffByDefault', 'Governed · OFF by default')}
       to={instanceAdminQuickActions.researchParticipationUrl}

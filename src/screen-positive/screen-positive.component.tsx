@@ -15,6 +15,7 @@ import {
 import {
   CardiologyPictogram,
   formatDate,
+  getCoreTranslation,
   isDesktop,
   useConfig,
   useLayoutType,
@@ -143,7 +144,7 @@ export function ScreenPositiveTable() {
       <div className={styles.filters}>
         {filterSelect('cardiac', t('cardiacClinic', 'Cardiac clinic'))}
         {filterSelect('primaryCare', t('primaryCareClinic', 'Primary care clinic'))}
-        {filterSelect('sex', t('sex', 'Sex'))}
+        {filterSelect('sex', getCoreTranslation('sex'))}
       </div>
       <div className={styles.actions}>
         <DownloadCsvButton
@@ -166,7 +167,7 @@ export function ScreenPositiveTable() {
                     {column.header}
                   </TableHeader>
                 ))}
-                <TableHeader aria-label={t('actions', 'Actions')} />
+                <TableHeader aria-label={getCoreTranslation('actions')} />
               </TableRow>
             </TableHead>
             <TableBody>

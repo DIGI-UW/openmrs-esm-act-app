@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineLoading } from '@carbon/react';
-import { age, formatDate, parseDate, useConfig } from '@openmrs/esm-framework';
+import { age, formatDate, getCoreTranslation, parseDate, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useProphylaxisSummary } from '../prophylaxis/prophylaxis.resource';
 import { ProphylaxisPill } from '../patient-status/status-pills.component';
@@ -36,7 +36,8 @@ export function PatientSearchRow({
     .join('')
     .toUpperCase();
   const actId = patient.identifiers.find((identifier) => identifier.identifierType.uuid === actIdentifierType);
-  const sex = { F: t('female', 'Female'), M: t('male', 'Male') }[patient.person.gender] ?? patient.person.gender;
+  const sex =
+    { F: getCoreTranslation('female'), M: getCoreTranslation('male') }[patient.person.gender] ?? patient.person.gender;
   const details = [
     sex,
     patient.person.birthdate ? age(patient.person.birthdate) : null,

@@ -15,6 +15,7 @@ import {
 } from '@carbon/react';
 import {
   formatDate,
+  getCoreTranslation,
   isDesktop,
   showSnackbar,
   useConfig,
@@ -115,7 +116,7 @@ function FlagStatus({
             {t('dismissFlag', 'Dismiss flag')}
           </Button>
           <Button kind="ghost" size="sm" disabled={dismissing} onClick={() => setConfirming(false)}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
         </div>
       ) : null}
@@ -263,7 +264,7 @@ const FlagGapsWorkspace: React.FC<
             <TableHeader>{t('date', 'Date')}</TableHeader>
             <TableHeader>{t('missing', 'Missing')}</TableHeader>
             <TableHeader>{t('daysPending', 'Days pending')}</TableHeader>
-            <TableHeader aria-label={t('actions', 'Actions')} />
+            <TableHeader aria-label={getCoreTranslation('actions')} />
           </TableRow>
         </TableHead>
         <TableBody>

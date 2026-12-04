@@ -182,7 +182,7 @@ describe('Enter prophylaxis', () => {
     expect(tableRows()[0][3]).toBe('Recorded today');
     // The download is recorded through ACT Core before the file is made.
     vi.mocked(openmrsFetch).mockResolvedValue({ data: {} } as never);
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(vi.mocked(downloadCsv)).toHaveBeenCalled());
     expect(vi.mocked(downloadCsv).mock.lastCall[2].map((row) => [row[0], row[4]])).toEqual([

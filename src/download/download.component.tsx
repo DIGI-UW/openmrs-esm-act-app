@@ -13,8 +13,8 @@ import {
   SkeletonText,
   Tile,
 } from '@carbon/react';
-import { Download } from '@carbon/react/icons';
 import {
+  DownloadIcon,
   MetadataExportPictogram,
   OpenmrsDatePicker,
   showSnackbar,
@@ -419,7 +419,7 @@ export default function DownloadData() {
           <Button
             kind="primary"
             size="md"
-            renderIcon={Download}
+            renderIcon={(props) => <DownloadIcon size={16} {...props} />}
             disabled={!ready || backwards || downloading}
             onClick={download}
           >

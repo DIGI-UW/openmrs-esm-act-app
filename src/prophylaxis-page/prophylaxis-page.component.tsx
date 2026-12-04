@@ -5,6 +5,7 @@ import {
   CardHeader,
   ErrorState,
   formatDate,
+  getCoreTranslation,
   isDesktop,
   parseDate,
   useConfig,
@@ -79,12 +80,7 @@ function PrescriptionHistory({ patientUuid }: { patientUuid: string }) {
     return <ErrorState error={error} headerTitle={title} />;
   }
   const body = isLoading ? (
-    <DataTableSkeleton
-      role="progressbar"
-      columnCount={headers.length + 1}
-      showHeader={false}
-      showToolbar={false}
-    />
+    <DataTableSkeleton role="progressbar" columnCount={headers.length + 1} showHeader={false} showToolbar={false} />
   ) : !history?.length ? (
     <TableEmptyState message={t('noPrescriptionHistory', 'There is no prescription history to display')} />
   ) : (
@@ -163,7 +159,7 @@ function BpgInjections({ patientUuid, leads }: SectionProps) {
           {headers.map((header) => (
             <TableHeader key={header}>{header}</TableHeader>
           ))}
-          {editDose && <TableHeader aria-label={t('edit', 'Edit')} />}
+          {editDose && <TableHeader aria-label={getCoreTranslation('edit')} />}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -238,7 +234,7 @@ function OralEntries({ patientUuid, leads }: SectionProps) {
           {headers.map((header) => (
             <TableHeader key={header}>{header}</TableHeader>
           ))}
-          {editDose && <TableHeader aria-label={t('edit', 'Edit')} />}
+          {editDose && <TableHeader aria-label={getCoreTranslation('edit')} />}
         </TableRow>
       </TableHead>
       <TableBody>

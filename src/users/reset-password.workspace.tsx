@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, Form, InlineNotification, PasswordInput } from '@carbon/react';
-import { showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { getCoreTranslation, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import { RecordLoading } from '../record-loading.component';
 import { restErrorMessage } from '../rest-error-message';
 import { type ActUser, fullName, resetPassword, useUsers } from './users.resource';
@@ -87,7 +87,7 @@ function ResetPasswordForm({
         </div>
         <ButtonSet>
           <Button className={formStyles.button} kind="secondary" onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={formStyles.button} kind="primary" disabled={saving} onClick={submit}>
             {saving ? t('saving', 'Saving...') : t('resetPassword', 'Reset password')}

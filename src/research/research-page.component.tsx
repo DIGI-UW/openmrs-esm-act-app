@@ -15,11 +15,13 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import { Add, Edit } from '@carbon/react/icons';
 import {
+  AddIcon,
   CardHeader,
+  EditIcon,
   ErrorState,
   formatDate,
+  getCoreTranslation,
   isDesktop,
   launchWorkspace2,
   parseDate,
@@ -67,7 +69,7 @@ function OptIn({ patientUuid }: { patientUuid: string }) {
   };
 
   if (isLoading) {
-    return <InlineLoading description={t('loading', 'Loading...')} />;
+    return <InlineLoading description={getCoreTranslation('loading')} />;
   }
   return (
     <div className={styles.optIn}>
@@ -137,12 +139,7 @@ export default function ResearchPage({ patientUuid }: { patientUuid: string }) {
     return <ErrorState error={error} headerTitle={title} />;
   }
   const body = isLoading ? (
-    <DataTableSkeleton
-      role="progressbar"
-      columnCount={headers.length}
-      showHeader={false}
-      showToolbar={false}
-    />
+    <DataTableSkeleton role="progressbar" columnCount={headers.length} showHeader={false} showToolbar={false} />
   ) : !enrollments.length ? (
     <TableEmptyState message={t('noParticipations', 'There are no study participations to display')} />
   ) : (
@@ -152,7 +149,7 @@ export default function ResearchPage({ patientUuid }: { patientUuid: string }) {
           {headers.map((header) => (
             <TableHeader key={header}>{header}</TableHeader>
           ))}
-          <TableHeader aria-label={t('actions', 'Actions')} />
+          <TableHeader aria-label={getCoreTranslation('actions')} />
         </TableRow>
       </TableHead>
       <TableBody>
@@ -179,7 +176,7 @@ export default function ResearchPage({ patientUuid }: { patientUuid: string }) {
                     kind="ghost"
                     size="sm"
                     hasIconOnly
-                    renderIcon={Edit}
+                    renderIcon={(props) => <EditIcon size={16} {...props} />}
                     iconDescription={t('editParticipation', 'Edit participation')}
                     onClick={() => enrol(enrollment.uuid)}
                   />
@@ -199,7 +196,7 @@ export default function ResearchPage({ patientUuid }: { patientUuid: string }) {
           <Button
             kind="ghost"
             size="sm"
-            renderIcon={Add}
+            renderIcon={(props) => <AddIcon size={16} {...props} />}
             disabled={!mayEnrol || !available.length}
             onClick={() => enrol()}
           >

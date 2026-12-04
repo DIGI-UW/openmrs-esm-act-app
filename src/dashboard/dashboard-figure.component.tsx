@@ -13,8 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@carbon/react';
-import { ArrowLeft, Close } from '@carbon/react/icons';
-import { useConfig } from '@openmrs/esm-framework';
+import { ArrowLeftIcon, CloseIcon, formatDate, getCoreTranslation, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
@@ -96,15 +95,16 @@ export function DashboardFigure({
   const headers = [
     t('actId', 'ACT ID'),
     t('patient', 'Patient'),
-    t('age', 'Age'),
-    t('sex', 'Sex'),
+    getCoreTranslation('age'),
+    getCoreTranslation('sex'),
     t('cardiacClinic', 'Cardiac clinic'),
     t('primaryCareClinic', 'Primary care clinic'),
     // An optimisation figure's value is its measure's Done or Not done, whichever section draws it.
     figure.figure === 'optimisation' ? measureLabel(t, figure.measure) : names.section,
     ...(dated ? [t('date', 'Date')] : []),
   ];
-  const cells = (row: Record<string, unknown>) => [
+  // The CSV keeps DD/MM/YYYY for the files and tools that read it; the screen uses the framework's date.
+  const cells = (row: Record<string, unknown>, day = (date: Date) => dayjs(date).format('DD/MM/YYYY')) => [
     String(row.rhd_id ?? ''),
     String(row.full_name ?? ''),
     row.age_years === null || row.age_years === undefined ? '' : String(row.age_years),
@@ -112,7 +112,7 @@ export function DashboardFigure({
     String(row.cardiac_clinic ?? ''),
     String(row.primary_care_clinic ?? ''),
     String(row.figure_value ?? ''),
-    ...(dated ? [row.figure_date ? dayjs(String(row.figure_date)).format('DD/MM/YYYY') : ''] : []),
+    ...(dated ? [row.figure_date ? day(dayjs(String(row.figure_date)).toDate()) : ''] : []),
   ];
 
   const chip = (key: string, text: string, remove: () => void) => (
@@ -120,7 +120,7 @@ export function DashboardFigure({
       key={key}
       kind="tertiary"
       size="sm"
-      renderIcon={Close}
+      renderIcon={(props) => <CloseIcon size={16} {...props} />}
       iconDescription={t('remove', 'Remove')}
       onClick={remove}
     >
@@ -138,7 +138,7 @@ export function DashboardFigure({
             interpolation: { escapeValue: false },
           })}
         </p>
-        <Button kind="ghost" size="sm" renderIcon={ArrowLeft} onClick={onBack}>
+        <Button kind="ghost" size="sm" renderIcon={(props) => <ArrowLeftIcon size={16} {...props} />} onClick={onBack}>
           {t('backToTheDashboard', 'Back to the Dashboard')}
         </Button>
       </div>
@@ -165,7 +165,7 @@ export function DashboardFigure({
             chip(
               'asOf',
               t('asOfDate', 'As of {{date}}', {
-                date: dayjs(asOf).format('DD/MM/YYYY'),
+                date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }),
                 interpolation: { escapeValue: false },
               }),
               () => onAsOf(today),
@@ -179,7 +179,7 @@ export function DashboardFigure({
               identifiers
               filters={countParams}
               headers={headers}
-              rows={() => rows.map(cells)}
+              rows={() => rows.map((row) => cells(row))}
               disabled={!rows.length}
             />
           </div>
@@ -210,7 +210,7 @@ export function DashboardFigure({
                 {results.map((row, index) => (
                   <TableRow key={`${row.patient_uuid}-${index}`} data-testid="dashboard-figure-row">
                     {/* Skip the ACT ID column here; PatientCell shows it beneath the name and the CSV still holds it. */}
-                    {cells(row)
+                    {cells(row, (date) => formatDate(date, { time: false, noToday: true }))
                       .slice(1)
                       .map((cell, column) => (
                         <TableCell key={headers[column + 1]}>

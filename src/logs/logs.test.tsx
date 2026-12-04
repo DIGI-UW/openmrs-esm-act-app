@@ -394,7 +394,7 @@ describe('Logs', () => {
       await screen.findByText('Grace Akello');
       await userEvent.type(screen.getByLabelText('User'), 'clinician');
 
-      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
       await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
       const record = calls.find((call) => call.url.endsWith('/actcore/download/record'));
@@ -431,7 +431,7 @@ describe('Logs', () => {
       renderPage();
       await screen.findByText('Grace Akello');
 
-      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
       await waitFor(() =>
         expect(showSnackbar).toHaveBeenCalledWith(
@@ -473,7 +473,7 @@ describe('Logs', () => {
         renderPage();
         await screen.findByText('Grace Akello');
 
-        await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+        await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
         await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
         expect(vi.mocked(downloadCsv).mock.lastCall?.[2].map((row) => row[1])).toEqual(['', 'communityClinician']);
@@ -518,7 +518,7 @@ describe('Logs', () => {
       renderPage();
       await open();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
       await waitFor(() =>
         expect(showSnackbar).toHaveBeenCalledWith(
@@ -879,7 +879,7 @@ describe('Logs', () => {
         renderPage();
         await openListed();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+        await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
         await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
         expect(vi.mocked(downloadCsv).mock.lastCall?.[2].map((row) => row[6])).toEqual([
@@ -1005,7 +1005,7 @@ describe('Logs', () => {
         renderPage();
         await openMisshapen();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+        await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
         await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
         expect(vi.mocked(downloadCsv).mock.lastCall?.[2].map((row) => [row[3], row[6]])).toEqual([
@@ -1062,7 +1062,7 @@ describe('Logs', () => {
         renderPage();
         await openListed();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+        await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
         await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
         expect(vi.mocked(downloadCsv).mock.lastCall?.[2].map((row) => [row[1], row[2]])).toEqual([
@@ -1135,7 +1135,7 @@ describe('Logs', () => {
       renderPage();
       await open();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
       await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
       expect(calls.find((call) => call.url.endsWith('/actcore/download/record'))?.body).toEqual({
