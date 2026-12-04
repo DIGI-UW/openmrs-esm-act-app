@@ -1244,7 +1244,7 @@ describe('Dashboard', () => {
       );
       expect(screen.queryByRole('button', { name: /Disease:/ })).not.toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Back to the Dashboard' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Back to the Dashboard\b/ }));
       expect(await screen.findByText('Active registrants: 3')).toBeInTheDocument();
       expect(screen.getByLabelText('Disease')).toHaveValue('');
       expect(vi.mocked(useReportDataset).mock.calls.some(([, params]) => params?.category)).toBe(false);
@@ -1262,7 +1262,7 @@ describe('Dashboard', () => {
 
       expect(await screen.findByText(/Opened from the Dashboard/)).toBeInTheDocument();
       expect(vi.mocked(useReportDataset).mock.calls.filter(([uuid]) => uuid === REGISTRANT_PATIENTS)).toEqual([]);
-      expect(screen.queryByRole('button', { name: 'Download CSV' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Download CSV\b/ })).not.toBeInTheDocument();
     });
 
     it("says a linked sex, age or disease figure's patients could not load when the disease choices fail", async () => {
@@ -1321,7 +1321,7 @@ describe('Dashboard', () => {
         screen.getByRole('button', { name: /Disease: Rheumatic Heart Disease\/Rheumatic Fever/ }),
       ).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Back to the Dashboard' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Back to the Dashboard\b/ }));
       expect(await screen.findByLabelText('Disease')).toHaveValue('rhd-category');
       expect(await screen.findByText('Active registrants: 1')).toBeInTheDocument();
     });
@@ -1443,7 +1443,7 @@ describe('Dashboard', () => {
       expect(within(patientCell).getByRole('link', { name: 'Akello Atoo' })).toBeInTheDocument();
       expect(screen.queryByRole('columnheader', { name: 'ACT ID' })).not.toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Back to the Dashboard' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Back to the Dashboard\b/ }));
 
       expect(await screen.findByLabelText('Cardiac clinic')).toHaveValue('lira');
       expect(screen.queryByText(/Opened from the Dashboard/)).not.toBeInTheDocument();
@@ -1490,7 +1490,7 @@ describe('Dashboard', () => {
       });
     });
 
-    it('hands the banner and the date chip their values unescaped, as a procedure or a date carries a slash', async () => {
+    it('hands the banner and the date chip their values unescaped, as a procedure or a formatted date can carry a slash', async () => {
       const t = vi.spyOn(useTranslation(), 't');
       await signIn(undefined, figureRows);
       window.history.replaceState(
@@ -1512,7 +1512,7 @@ describe('Dashboard', () => {
       expect(t).toHaveBeenCalledWith(
         'asOfDate',
         expect.any(String),
-        expect.objectContaining({ date: '15/01/2026', interpolation: { escapeValue: false } }),
+        expect.objectContaining({ date: '15-Jan-2026', interpolation: { escapeValue: false } }),
       );
       t.mockRestore();
     });
@@ -1728,7 +1728,7 @@ describe('Dashboard', () => {
         procedure: 'Mitral valve repair/replacement',
       });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Back to the Dashboard' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Back to the Dashboard\b/ }));
       const waiting = (await screen.findAllByTestId('dashboard-tile'))[3];
       await userEvent.click(within(waiting).getByRole('link'));
       await vi.waitFor(() => expect(paramsOf(WAITLIST_PATIENTS)).toEqual({ endDate: today, breakdown: 'total' }));
@@ -1773,7 +1773,7 @@ describe('Dashboard', () => {
       );
       renderPage();
 
-      await userEvent.click(await screen.findByRole('button', { name: 'Download CSV' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Download CSV\b/ }));
 
       await vi.waitFor(() =>
         expect(vi.mocked(openmrsFetch)).toHaveBeenCalledWith(
@@ -1811,7 +1811,7 @@ describe('Dashboard', () => {
       it('puts Download CSV before the table', async () => {
         await openLongFigure();
 
-        const download = await screen.findByRole('button', { name: 'Download CSV' });
+        const download = await screen.findByRole('button', { name: /^Download CSV\b/ });
         expect(
           download.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
@@ -1825,7 +1825,7 @@ describe('Dashboard', () => {
         await userEvent.click(screen.getByRole('button', { name: /next page/i }));
         expect(shownNames()).toEqual(['Patient 11', 'Patient 12']);
 
-        await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+        await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
         await vi.waitFor(() => expect(downloadCsv).toHaveBeenCalled());
         expect(vi.mocked(downloadCsv).mock.calls.at(-1)[2]).toHaveLength(12);
         expect(vi.mocked(downloadCsv).mock.calls.at(-1)[1].slice(0, 2)).toEqual(['ACT ID', 'Patient']);
@@ -1835,7 +1835,7 @@ describe('Dashboard', () => {
       it('offers Download CSV, disabled, and no pages, on a figure with no patients', async () => {
         await openLongFigure([]);
 
-        expect(await screen.findByRole('button', { name: 'Download CSV' })).toBeDisabled();
+        expect(await screen.findByRole('button', { name: /^Download CSV\b/ })).toBeDisabled();
         expect(screen.queryByRole('button', { name: /next page/i })).not.toBeInTheDocument();
       });
 
@@ -1854,7 +1854,7 @@ describe('Dashboard', () => {
 
       it.each([
         ['the figure chip', '', /Registrant status: Active/],
-        ['the as-of chip', '&asOf=2026-01-15', /As of 15\/01\/2026/],
+        ['the as-of chip', '&asOf=2026-01-15', /As of 15-Jan-2026/],
       ])('starts from page 1 when %s widens the list', async (_, query, chip) => {
         await openLongFigure(many, query);
         await userEvent.click(await screen.findByRole('button', { name: /next page/i }));
@@ -1889,7 +1889,7 @@ describe('Dashboard', () => {
       close.mockClear();
       renderPage();
       await screen.findAllByTestId('dashboard-screening-tile');
-      await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Export\b/ }));
       expect(launchWorkspace2).toHaveBeenCalledWith('act-dashboard-export-workspace', expect.anything());
       return vi.mocked(launchWorkspace2).mock.lastCall[1] as DashboardExportWorkspaceProps;
     }
@@ -2192,7 +2192,7 @@ describe('Dashboard', () => {
       renderPage();
 
       await screen.findAllByTestId('dashboard-screening-tile');
-      expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Export\b/ })).not.toBeInTheDocument();
     });
   });
 

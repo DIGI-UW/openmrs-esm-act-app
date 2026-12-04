@@ -609,7 +609,7 @@ describe('Due for prophylaxis page', () => {
     await userEvent.click(screen.getByRole('tab', { name: /^Oral/ }));
     // The download is recorded through ACT Core before the file is made.
     vi.mocked(openmrsFetch).mockResolvedValue({ data: {} } as never);
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(vi.mocked(downloadCsv)).toHaveBeenCalled());
     expect(vi.mocked(downloadCsv)).toHaveBeenCalledWith(
@@ -624,7 +624,7 @@ describe('Due for prophylaxis page', () => {
 
     await renderPage();
 
-    expect(screen.queryByRole('button', { name: 'Download CSV' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Download CSV\b/ })).not.toBeInTheDocument();
   });
 
   it('shows an error when the report cannot be evaluated', async () => {
@@ -686,12 +686,12 @@ describe('Due for prophylaxis widget', () => {
     // The download is recorded through ACT Core before the file is made.
     vi.mocked(openmrsFetch).mockResolvedValue({ data: {} } as never);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
     await waitFor(() => expect(vi.mocked(downloadCsv)).toHaveBeenCalledTimes(1));
     expect(csvNames()).toEqual(['Amina Nakato', 'Abebe Zeleke', 'Peter Mugisha']);
 
     await userEvent.click(screen.getByRole('tab', { name: /^Oral/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
     await waitFor(() => expect(vi.mocked(downloadCsv)).toHaveBeenCalledTimes(2));
     expect(csvNames()).toEqual(['Joan Apio']);
   });

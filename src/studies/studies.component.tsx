@@ -13,9 +13,11 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import { Add, Edit } from '@carbon/react/icons';
 import {
+  AddIcon,
+  EditIcon,
   formatDate,
+  getCoreTranslation,
   isDesktop,
   launchWorkspace2,
   CohortsPictogram,
@@ -80,13 +82,7 @@ function StudiesTable({
       title={t('couldNotLoadStudies', 'Could not load the studies')}
     />
   ) : isLoading ? (
-    <DataTableSkeleton
-      role="progressbar"
-      columnCount={4}
-      rowCount={3}
-      showHeader={false}
-      showToolbar={false}
-    />
+    <DataTableSkeleton role="progressbar" columnCount={4} rowCount={3} showHeader={false} showToolbar={false} />
   ) : !studies.length ? (
     <TableEmptyState message={t('noStudies', 'There are no studies to display')} />
   ) : (
@@ -96,7 +92,7 @@ function StudiesTable({
           <TableHeader>{t('study', 'Study')}</TableHeader>
           <TableHeader>{t('activeParticipants', 'Active participants')}</TableHeader>
           <TableHeader>{t('allParticipants', 'All participants')}</TableHeader>
-          <TableHeader aria-label={t('actions', 'Actions')} />
+          <TableHeader aria-label={getCoreTranslation('actions')} />
         </TableRow>
       </TableHead>
       <TableBody>
@@ -115,7 +111,7 @@ function StudiesTable({
                   kind="ghost"
                   size="sm"
                   hasIconOnly
-                  renderIcon={Edit}
+                  renderIcon={(props) => <EditIcon size={16} {...props} />}
                   iconDescription={t('renameStudy', 'Rename study')}
                   onClick={() => openForm(study)}
                 />
@@ -132,7 +128,12 @@ function StudiesTable({
       <div className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>{t('studies', 'Studies')}</h2>
         <UserHasAccess privilege={PRIVILEGE_MANAGE_STUDIES}>
-          <Button kind="ghost" size="sm" renderIcon={Add} onClick={() => openForm()}>
+          <Button
+            kind="ghost"
+            size="sm"
+            renderIcon={(props) => <AddIcon size={16} {...props} />}
+            onClick={() => openForm()}
+          >
             {t('createStudy', 'Create study')}
           </Button>
         </UserHasAccess>
@@ -220,12 +221,7 @@ function ParticipantsTable({
     );
   } else if (isLoading) {
     body = (
-      <DataTableSkeleton
-        role="progressbar"
-        columnCount={shownColumns.length}
-        showHeader={false}
-        showToolbar={false}
-      />
+      <DataTableSkeleton role="progressbar" columnCount={shownColumns.length} showHeader={false} showToolbar={false} />
     );
   } else if (!rows.length) {
     body = <TableEmptyState message={t('noParticipants', 'There are no study participants to display')} />;

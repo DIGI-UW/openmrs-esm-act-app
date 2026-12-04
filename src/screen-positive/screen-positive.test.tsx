@@ -219,7 +219,7 @@ describe('Diagnosis to confirm', () => {
     render(<ScreenPositive />);
 
     await userEvent.selectOptions(screen.getByLabelText('Sex'), 'M');
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(vi.mocked(downloadCsv)).toHaveBeenCalled());
     const [name, headers, rows] = vi.mocked(downloadCsv).mock.lastCall;
@@ -249,7 +249,7 @@ describe('Diagnosis to confirm', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Patient/ }));
     const onScreen = shownNames();
     expect(onScreen[0]).not.toBe('Patient 2');
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(vi.mocked(downloadCsv)).toHaveBeenCalled());
     const rows = vi.mocked(downloadCsv).mock.lastCall[2];
@@ -261,7 +261,7 @@ describe('Diagnosis to confirm', () => {
 
     render(<ScreenPositive />);
 
-    expect(screen.queryByRole('button', { name: 'Download CSV' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Download CSV\b/ })).not.toBeInTheDocument();
   });
 
   it.each(layouts)(

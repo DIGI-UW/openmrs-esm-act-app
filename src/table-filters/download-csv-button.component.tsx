@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineLoading } from '@carbon/react';
-import { Download } from '@carbon/react/icons';
-import { showSnackbar, UserHasAccess } from '@openmrs/esm-framework';
+import { DownloadIcon, showSnackbar, UserHasAccess } from '@openmrs/esm-framework';
 import { PRIVILEGE_EXPORT_LISTS } from '../constants';
 import { recordDownload } from '../logs/logs.resource';
 import { restErrorMessage } from '../rest-error-message';
@@ -71,7 +70,13 @@ export function DownloadCsvButton({
 
   return (
     <UserHasAccess privilege={PRIVILEGE_EXPORT_LISTS}>
-      <Button kind="tertiary" size={size} renderIcon={Download} disabled={disabled || busy} onClick={download}>
+      <Button
+        kind="tertiary"
+        size={size}
+        renderIcon={(props) => <DownloadIcon size={16} {...props} />}
+        disabled={disabled || busy}
+        onClick={download}
+      >
         {busy ? <InlineLoading description={t('downloading', 'Downloading...')} /> : t('downloadCsv', 'Download CSV')}
       </Button>
     </UserHasAccess>

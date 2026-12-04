@@ -13,6 +13,7 @@ import {
   TableRow,
 } from '@carbon/react';
 import {
+  getCoreTranslation,
   type LoggedInUser,
   showSnackbar,
   SystemAdministrationPictogram,
@@ -154,7 +155,7 @@ export default function RolePermissions() {
                   <span className={styles.description}>{capability.description}</span>
                 </TableHeader>
               ))}
-              <TableHeader aria-label={t('actions', 'Actions')} />
+              <TableHeader aria-label={getCoreTranslation('actions')} />
             </TableRow>
           </TableHead>
           <TableBody>
@@ -247,7 +248,7 @@ export default function RolePermissions() {
                         disabled={!changed(role) || saving === role.uuid}
                         onClick={() => save(role)}
                       >
-                        {saving === role.uuid ? t('saving', 'Saving...') : t('save', 'Save')}
+                        {saving === role.uuid ? t('saving', 'Saving...') : getCoreTranslation('save')}
                       </Button>
                     )}
                   </TableCell>

@@ -31,8 +31,8 @@ describe('Users', () => {
 
     const rows = await screen.findAllByTestId('act-user-row');
     expect(rows.map((row) => row.textContent)).toEqual([
-      'Grace OkotgraceCommunity ClinicianAcimi HCIIINeverEnabledEdit userReset passwordDisable user',
-      'James OkotjamesClinicianAcimi HCIII, Akunalaber HCIIINeverEnabledEdit userReset passwordDisable user',
+      'Grace OkotgraceCommunity ClinicianAcimi HCIIINeverEnabledEditIconEdit userPasswordIconReset passwordDisable user',
+      'James OkotjamesClinicianAcimi HCIII, Akunalaber HCIIINeverEnabledEditIconEdit userPasswordIconReset passwordDisable user',
     ]);
     await userEvent.click(screen.getByRole('switch', { name: 'Show disabled users' }));
     expect(await rowOf('Ruth Okot')).toHaveTextContent('Disabled');
@@ -114,7 +114,7 @@ describe('Users', () => {
     await signInAs(SA);
     renderPage();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add user' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Add user\b/ }));
 
     expect(launchWorkspace2).toHaveBeenCalledWith('act-user-form-workspace', { userUuid: undefined });
   });
@@ -136,14 +136,14 @@ describe('Users', () => {
     renderPage();
     const propsOfLaunch = () => vi.mocked(launchWorkspace2).mock.lastCall[1] as Record<string, unknown>;
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add user' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Add user\b/ }));
     const add = propsOfLaunch();
     await userEvent.click(within(await rowOf('Grace Okot')).getByRole('button', { name: 'Edit user' }));
     const edit = propsOfLaunch();
 
     expect(restoresOpenWorkspace(add, edit)).toBe(false);
     expect(restoresOpenWorkspace(edit, add)).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Add user' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add user\b/ }));
     expect(restoresOpenWorkspace(add, propsOfLaunch())).toBe(true);
   });
 

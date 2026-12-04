@@ -14,6 +14,7 @@ import {
 } from '@carbon/react';
 import {
   formatDate,
+  getCoreTranslation,
   parseDate,
   restBaseUrl,
   showSnackbar,
@@ -213,10 +214,10 @@ function UpdateForm({
         </div>
         <ButtonSet className={styles.footer}>
           <Button className={styles.button} kind="secondary" disabled={saving} onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={styles.button} kind="primary" disabled={!valid} onClick={save}>
-            {stopping ? t('stopProphylaxis', 'Stop prophylaxis') : t('save', 'Save')}
+            {stopping ? t('stopProphylaxis', 'Stop prophylaxis') : getCoreTranslation('save')}
           </Button>
         </ButtonSet>
       </div>
@@ -232,7 +233,7 @@ export default function UpdateProphylaxisWorkspace({ closeWorkspace, groupProps:
 
   return isLoading ? (
     <Workspace2 title={t('updateProphylaxis', 'Update prophylaxis')}>
-      <InlineLoading className={styles.body} description={t('loading', 'Loading...')} />
+      <InlineLoading className={styles.body} description={getCoreTranslation('loading')} />
     </Workspace2>
   ) : (
     <UpdateForm

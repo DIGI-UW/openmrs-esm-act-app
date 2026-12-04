@@ -13,7 +13,7 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react';
-import { formatDate, isDesktop, navigate, useLayoutType } from '@openmrs/esm-framework';
+import { formatDate, getCoreTranslation, isDesktop, navigate, useLayoutType } from '@openmrs/esm-framework';
 import { patientChartUrl } from '../patient-chart-url';
 import { bothClinics, onRegistryNow, useRegistryReport, useSessionClinicReport } from '../registry/registry.resource';
 import { type ReportRow } from '../reports/report-dataset.resource';
@@ -106,7 +106,7 @@ export default function OverdueConsultation() {
                   {headers.map((header) => (
                     <TableHeader key={header}>{header}</TableHeader>
                   ))}
-                  <TableHeader aria-label={t('actions', 'Actions')} />
+                  <TableHeader aria-label={getCoreTranslation('actions')} />
                 </TableRow>
               </TableHead>
               <TableBody>

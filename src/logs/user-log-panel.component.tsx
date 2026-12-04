@@ -2,8 +2,14 @@ import React, { useMemo } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineLoading, InlineNotification } from '@carbon/react';
-import { Close } from '@carbon/react/icons';
-import { ConfigurableLink, useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
+import {
+  CloseIcon,
+  ConfigurableLink,
+  getCoreTranslation,
+  useConfig,
+  userHasAccess,
+  useSession,
+} from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import {
   PRIVILEGE_VIEW_AUDIT_LOGS,
@@ -154,8 +160,8 @@ export function UserLogPanel({
           kind="ghost"
           size="sm"
           hasIconOnly
-          renderIcon={Close}
-          iconDescription={t('close', 'Close')}
+          renderIcon={(props) => <CloseIcon size={16} {...props} />}
+          iconDescription={getCoreTranslation('close')}
           onClick={onClose}
         />
       </div>
@@ -190,7 +196,7 @@ export function UserLogPanel({
         />
       )}
       {loading && !entries.length ? (
-        <InlineLoading description={t('loading', 'Loading...')} />
+        <InlineLoading description={getCoreTranslation('loading')} />
       ) : !entries.length ? (
         !failed && <p className={styles.explanation}>{t('noLogEntries', 'No entries yet')}</p>
       ) : (

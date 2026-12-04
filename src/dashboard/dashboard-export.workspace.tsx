@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, Checkbox, Form, RadioButton, RadioButtonGroup, Select, SelectItem } from '@carbon/react';
-import { Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { getCoreTranslation, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import {
   type ExportChoice,
   type ExportFormat,
@@ -125,7 +125,7 @@ const DashboardExportWorkspace: React.FC<Workspace2DefinitionProps<DashboardExpo
         </div>
         <ButtonSet>
           <Button className={formStyles.button} kind="secondary" onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={formStyles.button} kind="primary" disabled={running || !picked.length} onClick={submit}>
             {primary}

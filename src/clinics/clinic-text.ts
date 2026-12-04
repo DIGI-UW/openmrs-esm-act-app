@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getCoreTranslation } from '@openmrs/esm-framework';
 
 /** The levels and types ACT names, translated; a clinic's own value shows as written. */
 export function useClinicText() {
@@ -7,7 +8,7 @@ export function useClinicText() {
   return useMemo(() => {
     const levels: Record<string, string> = {
       Tertiary: t('tertiary', 'Tertiary'),
-      District: t('district', 'District'),
+      District: getCoreTranslation('district'),
       Community: t('community', 'Community'),
     };
     const types: Record<string, string> = {

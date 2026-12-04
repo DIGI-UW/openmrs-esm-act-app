@@ -129,7 +129,7 @@ describe('DownloadData', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Mitral valve: Regurgitation' }));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } });
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-06-30' } });
-    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await user.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
     expect(posts).toEqual([
@@ -217,7 +217,7 @@ describe('DownloadData', () => {
     expect(within(consult).getByRole('checkbox', { name: 'NYHA' })).toBeChecked();
     expect(screen.queryByRole('radio', { name: 'A row per saved form' })).not.toBeInTheDocument();
     expect(screen.getByText(/A row per patient, each form's saves numbered/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await user.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
     expect(posts).toEqual([
@@ -244,7 +244,7 @@ describe('DownloadData', () => {
     await screen.findByRole('checkbox', { name: 'Date of Echocardiogram' });
     expect(screen.getByRole('radio', { name: 'A row per saved form' })).toBeChecked();
     await user.click(screen.getByRole('radio', { name: 'A row per patient' }));
-    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await user.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toMatchObject({ rowPerPatient: true });
@@ -263,7 +263,7 @@ describe('DownloadData', () => {
       expect(within(screen.getByRole('combobox', { name: 'Cardiac clinic' })).getAllByRole('option')).toHaveLength(2),
     );
     await user.selectOptions(screen.getByRole('combobox', { name: 'Cardiac clinic' }), 'uhi');
-    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await user.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toMatchObject({ status: 'active', cardiacClinic: 'uhi' });
@@ -285,7 +285,7 @@ describe('DownloadData', () => {
     await user.click(within(patient).getByRole('checkbox', { name: 'Phone numbers' }));
     await user.click(within(patient).getByRole('checkbox', { name: 'Given name' }));
     await user.click(within(patient).getByRole('checkbox', { name: 'Age' }));
-    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await user.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toMatchObject({ patient: ['givenName', 'phones', 'sex'] });
@@ -306,7 +306,7 @@ describe('DownloadData', () => {
         .map((box) => box.getAttribute('id')),
     ).toEqual(['download-patient-sex', 'download-patient-age']);
     await user.click(within(patient).getByRole('button', { name: 'Uncheck all' }));
-    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await user.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toMatchObject({ patient: [] });

@@ -30,6 +30,11 @@ import {
 } from './quick-action-tiles.component';
 
 vi.mock('../visits/open-form-in-chart', () => ({ openFormInChart: vi.fn() }));
+// The framework's mock draws each styleguide icon but SettingsIcon.
+vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  SettingsIcon: () => <span>SettingsIcon</span>,
+}));
 
 const bpgForm = '0119d2e6-e2e1-391c-9b88-d59a10b0780d';
 const oralForm = 'ba29e982-ce18-302a-9fc4-d4b2c3983465';

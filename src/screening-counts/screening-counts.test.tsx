@@ -85,6 +85,10 @@ function renderPage() {
 
 const rowError = () => screen.getByTestId('screening-row-error');
 
+/** A month as O3 names it in English, which says Sept where dayjs says Sep. */
+const enMonth = (month: string, options: Intl.DateTimeFormatOptions = {}) =>
+  new Intl.DateTimeFormat('en-GB', { month: 'short', ...options }).format(dayjs(`${month}-01`).toDate());
+
 const cell = (setting: string, metric: string) => screen.getByLabelText(new RegExp(`^${setting}, ${metric}$`));
 
 describe('Screening counts', () => {
@@ -139,7 +143,7 @@ describe('Screening counts', () => {
     expect(posted[0].url).toMatch(/clinic=gulu&/);
     expect(showSnackbar).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: `Screening counts for Gulu RRH, ${dayjs(`${lastMonth}-01`).format('MMMM YYYY')} saved`,
+        title: `Screening counts for Gulu RRH, ${enMonth(lastMonth, { year: 'numeric' })} saved`,
       }),
     );
   });
@@ -153,7 +157,7 @@ describe('Screening counts', () => {
     await userEvent.selectOptions(screen.getByLabelText('Clinic'), 'gulu');
 
     expect(await screen.findByTestId('screening-not-entered')).toHaveTextContent(
-      `Not entered yet: no counts for Gulu RRH, ${dayjs(`${lastMonth}-01`).format('MMMM YYYY')}`,
+      `Not entered yet: no counts for Gulu RRH, ${enMonth(lastMonth, { year: 'numeric' })}`,
     );
   });
 
@@ -205,7 +209,7 @@ describe('Screening counts', () => {
     await userEvent.type(cell('School', 'Screened'), '0413');
     await userEvent.clear(cell('School', 'Adults 20\\+'));
     await userEvent.type(cell('School', 'Adults 20\\+'), '1');
-    await userEvent.click(screen.getByRole('button', { name: `Save ${dayjs(`${lastMonth}-01`).format('MMMM')}` }));
+    await userEvent.click(screen.getByRole('button', { name: `Save ${enMonth(lastMonth)}` }));
 
     expect(posted).toHaveLength(1);
     expect(posted[0].url).toMatch(new RegExp(`/actcore/screeningcounts\\?clinic=akunalaber&month=${lastMonth}$`));

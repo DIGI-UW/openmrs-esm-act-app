@@ -16,10 +16,14 @@ import {
   Tag,
   Toggle,
 } from '@carbon/react';
-import { Add, Catalog, Edit, Locked, Password, Unlocked } from '@carbon/react/icons';
+import { Catalog, Locked, Unlocked } from '@carbon/react/icons';
 import {
+  AddIcon,
+  EditIcon,
+  getCoreTranslation,
   isDesktop,
   launchWorkspace2,
+  PasswordIcon,
   RegistrationPictogram,
   useLayoutType,
   UserHasAccess,
@@ -171,9 +175,7 @@ export default function Users() {
       />
     );
   } else if (isLoading) {
-    body = (
-      <DataTableSkeleton role="progressbar" columnCount={7} showHeader={false} showToolbar={false} />
-    );
+    body = <DataTableSkeleton role="progressbar" columnCount={7} showHeader={false} showToolbar={false} />;
   } else if (!shown.length) {
     body = <TableEmptyState message={t('noUsers', 'There are no users to display')} />;
   } else {
@@ -188,7 +190,7 @@ export default function Users() {
               <TableHeader>{t('clinics', 'Clinics')}</TableHeader>
               <TableHeader>{t('lastSignedIn', 'Last signed in')}</TableHeader>
               <TableHeader>{t('status', 'Status')}</TableHeader>
-              <TableHeader aria-label={t('actions', 'Actions')} />
+              <TableHeader aria-label={getCoreTranslation('actions')} />
             </TableRow>
           </TableHead>
           <TableBody>
@@ -214,7 +216,7 @@ export default function Users() {
                           kind="ghost"
                           size="sm"
                           hasIconOnly
-                          renderIcon={Edit}
+                          renderIcon={(props) => <EditIcon size={16} {...props} />}
                           iconDescription={t('editUser', 'Edit user')}
                           onClick={() => launchWorkspace2('act-user-form-workspace', { userUuid: user.uuid })}
                         />
@@ -223,7 +225,7 @@ export default function Users() {
                             kind="ghost"
                             size="sm"
                             hasIconOnly
-                            renderIcon={Password}
+                            renderIcon={(props) => <PasswordIcon size={16} {...props} />}
                             iconDescription={t('resetPassword', 'Reset password')}
                             onClick={() => launchWorkspace2('act-reset-password-workspace', { userUuid: user.uuid })}
                           />
@@ -314,7 +316,7 @@ export default function Users() {
             <Button
               kind="primary"
               size="md"
-              renderIcon={Add}
+              renderIcon={(props) => <AddIcon size={16} {...props} />}
               onClick={() => launchWorkspace2('act-user-form-workspace', { userUuid: undefined })}
             >
               {t('addUser', 'Add user')}

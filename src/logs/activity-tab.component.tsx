@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineLoading, InlineNotification, Select, SelectItem, Tag } from '@carbon/react';
-import { ConfigurableLink, useConfig } from '@openmrs/esm-framework';
+import { ConfigurableLink, getCoreTranslation, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useDownloadForms } from '../download/download.resource';
 import { patientChartUrl } from '../patient-chart-url';
@@ -73,7 +73,7 @@ function ActivityDetailRow({ entry, label }: { entry: ActivityEntry; label: stri
   } else if (entry.revisionId === null) {
     fields = <p className={styles.muted}>{entry.summary ?? t('noFieldsChanged', 'No fields recorded')}</p>;
   } else if (isLoading || !detail) {
-    fields = <InlineLoading description={t('loading', 'Loading...')} />;
+    fields = <InlineLoading description={getCoreTranslation('loading')} />;
   } else if (!detail.fields.length) {
     fields = <p className={styles.muted}>{t('noFieldsChanged', 'No fields recorded')}</p>;
   } else {

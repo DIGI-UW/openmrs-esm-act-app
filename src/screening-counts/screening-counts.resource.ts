@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import useSWR, { type ScopedMutator } from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { formatDate, getCoreTranslation, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 
 export const settings = ['school', 'community', 'facility'] as const;
 export const metrics = ['screened', 'children', 'adolescents', 'adults', 'females', 'positive'] as const;
@@ -47,7 +47,9 @@ export const screeningMonthsOffered = 36;
 export const recentMonths = (count: number) =>
   Array.from({ length: count }, (_, back) => dayjs().subtract(back, 'month').format('YYYY-MM'));
 
-export const monthName = (month: string) => dayjs(`${month}-01`).format('MMMM YYYY');
+/** A `YYYY-MM` month as the framework names it, with its year unless `year` is false. */
+export const monthName = (month: string, { year = true } = {}) =>
+  formatDate(dayjs(`${month}-01`).toDate(), { day: false, year, time: false, noToday: true });
 
 /** What the Screening counts page and the Dashboard call each setting and count. */
 export function useScreeningLabels() {
@@ -62,7 +64,7 @@ export function useScreeningLabels() {
     children: t('children0to9', 'Children 0-9'),
     adolescents: t('adolescents10to19', 'Adolescents 10-19'),
     adults: t('adults20plus', 'Adults 20+'),
-    females: t('female', 'Female'),
+    females: getCoreTranslation('female'),
     positive: t('positive', 'Positive'),
   };
   return { settingLabel, metricLabel };

@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableSkeleton, InlineNotification, Pagination, Search } from '@carbon/react';
-import { Information } from '@carbon/react/icons';
-import { PharmacyPictogram } from '@openmrs/esm-framework';
+import { InformationIcon, PharmacyPictogram } from '@openmrs/esm-framework';
 import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { DueForProphylaxisTable } from '../due-for-prophylaxis/due-for-prophylaxis-table.component';
 import { DueListToolbar } from '../due-for-prophylaxis/due-list-toolbar.component';
@@ -83,7 +82,7 @@ function PatientsOnProphylaxis() {
         )}
       </section>
       <p className={styles.note}>
-        <Information size={16} aria-hidden="true" />
+        <InformationIcon size={16} />
         {t(
           'recordFollowsPrescription',
           "The button follows each patient's current prescription. Prescriptions are changed in the Consultation Visit, not here.",

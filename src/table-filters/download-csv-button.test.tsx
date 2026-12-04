@@ -39,7 +39,7 @@ describe('DownloadCsvButton', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
     expect(mockOpenmrsFetch).toHaveBeenCalledWith('/ws/rest/v1/actcore/download/record', {
@@ -74,7 +74,7 @@ describe('DownloadCsvButton', () => {
       <DownloadCsvButton name="registry" list="registry" identifiers headers={['Name']} rows={() => [['Grace']]} />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() =>
       expect(showSnackbar).toHaveBeenCalledWith({
@@ -98,7 +98,7 @@ describe('DownloadCsvButton', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
 
     await waitFor(() => expect(downloadCsv).toHaveBeenCalledWith(expect.any(String), ['Time'], [['Today, 10:52']]));
   });

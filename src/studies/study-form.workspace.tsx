@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ButtonSet, Form, InlineNotification, Stack, TextInput } from '@carbon/react';
-import { showSnackbar, useConfig, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import {
+  getCoreTranslation,
+  showSnackbar,
+  useConfig,
+  Workspace2,
+  type Workspace2DefinitionProps,
+} from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { RecordLoading } from '../record-loading.component';
@@ -85,10 +91,10 @@ function StudyForm({ study, onRenamed, closeWorkspace }: StudyFormProps) {
         </Stack>
         <ButtonSet>
           <Button className={styles.button} kind="secondary" onClick={() => closeWorkspace()}>
-            {t('cancel', 'Cancel')}
+            {getCoreTranslation('cancel')}
           </Button>
           <Button className={styles.button} kind="primary" disabled={saving} onClick={submit}>
-            {saving ? t('saving', 'Saving...') : t('save', 'Save')}
+            {saving ? t('saving', 'Saving...') : getCoreTranslation('save')}
           </Button>
         </ButtonSet>
       </Form>

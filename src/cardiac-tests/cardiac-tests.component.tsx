@@ -19,6 +19,7 @@ import {
   EmptyCard,
   ErrorState,
   formatDate,
+  getCoreTranslation,
   isDesktop,
   useConfig,
   useLayoutType,
@@ -38,10 +39,9 @@ const coded = (value: unknown) => (value as { display?: string } | undefined)?.d
 
 /** A row's Edit, which reopens the record the row shows in its form, named for the row, also on hover. */
 export function EditButton({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
-  const { t } = useTranslation();
   return (
     <Button kind="ghost" size="sm" disabled={disabled} aria-label={label} title={label} onClick={onClick}>
-      {t('edit', 'Edit')}
+      {getCoreTranslation('edit')}
     </Button>
   );
 }
@@ -97,12 +97,7 @@ function Echocardiograms({ patientUuid }: { patientUuid: string }) {
         )}
       </CardHeader>
       {isLoading ? (
-        <DataTableSkeleton
-          role="progressbar"
-          columnCount={columns.length}
-          showHeader={false}
-          showToolbar={false}
-        />
+        <DataTableSkeleton role="progressbar" columnCount={columns.length} showHeader={false} showToolbar={false} />
       ) : (
         <div className={styles.tableContainer}>
           <Table size={desktop ? 'sm' : 'lg'}>
@@ -112,7 +107,7 @@ function Echocardiograms({ patientUuid }: { patientUuid: string }) {
                 {columns.map((column) => (
                   <TableHeader key={column.header}>{column.header}</TableHeader>
                 ))}
-                {mayRecord && <TableHeader aria-label={t('edit', 'Edit')} />}
+                {mayRecord && <TableHeader aria-label={getCoreTranslation('edit')} />}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -208,12 +203,7 @@ function Electrocardiograms({ patientUuid }: { patientUuid: string }) {
         )}
       </CardHeader>
       {isLoading ? (
-        <DataTableSkeleton
-          role="progressbar"
-          columnCount={columns.length}
-          showHeader={false}
-          showToolbar={false}
-        />
+        <DataTableSkeleton role="progressbar" columnCount={columns.length} showHeader={false} showToolbar={false} />
       ) : (
         <div className={styles.tableContainer}>
           <Table size={desktop ? 'sm' : 'lg'} aria-label={title}>
@@ -222,7 +212,7 @@ function Electrocardiograms({ patientUuid }: { patientUuid: string }) {
                 {columns.map((column) => (
                   <TableHeader key={column.header}>{column.header}</TableHeader>
                 ))}
-                {mayRecord && <TableHeader aria-label={t('edit', 'Edit')} />}
+                {mayRecord && <TableHeader aria-label={getCoreTranslation('edit')} />}
               </TableRow>
             </TableHead>
             <TableBody>

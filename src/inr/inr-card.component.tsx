@@ -9,6 +9,7 @@ import {
   ChevronUpIcon,
   ConfigurableLink,
   formatDate,
+  getCoreTranslation,
 } from '@openmrs/esm-framework';
 import { EditButton } from '../cardiac-tests/cardiac-tests.component';
 import { useChartPagePath } from '../chart-page-path';
@@ -127,7 +128,7 @@ export default function InrCard({ patientUuid }: { patientUuid: string }) {
                       <TableHeader>{t('dateTested', 'Date tested')}</TableHeader>
                       <TableHeader>{t('inr', 'INR')}</TableHeader>
                       <TableHeader>{t('doseChange', 'Dose change')}</TableHeader>
-                      {record?.edit && <TableHeader aria-label={t('edit', 'Edit')} />}
+                      {record?.edit && <TableHeader aria-label={getCoreTranslation('edit')} />}
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -169,7 +170,7 @@ export default function InrCard({ patientUuid }: { patientUuid: string }) {
                 {readings.length > readingsShown && pagePath && (
                   <div className={styles.seeAll}>
                     <ConfigurableLink to={`${patientChartUrl(patientUuid)}/${pagePath}`}>
-                      {t('seeAll', 'See all')}
+                      {getCoreTranslation('seeAll')}
                     </ConfigurableLink>
                   </div>
                 )}

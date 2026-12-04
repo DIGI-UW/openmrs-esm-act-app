@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
-import { AddIcon, CardHeader, EmptyCard, ErrorState, useConfig } from '@openmrs/esm-framework';
+import { AddIcon, CardHeader, EmptyCard, ErrorState, getCoreTranslation, useConfig } from '@openmrs/esm-framework';
 import { useMayEnterForm } from '../access/may-enter-form';
 import { type Config } from '../config-schema';
 import { type Column, CompactTable, day } from '../consultations/repeated-lists.component';
@@ -120,7 +120,7 @@ export default function Medications({ patientUuid }: { patientUuid: string }) {
             })}
             onClick={open}
           >
-            {t('edit', 'Edit')}
+            {getCoreTranslation('edit')}
           </Button>
         )
       );

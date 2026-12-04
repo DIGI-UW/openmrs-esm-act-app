@@ -2,6 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useDebounce } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { registryRows } from './registry.fixture';
@@ -176,7 +177,10 @@ describe('Registry filters', () => {
     expect(shownNames()[0]).toBe('Patient 11');
   });
 
-  it('writes the URL once typing has paused, not on every key', () => {
+  it('writes the URL once typing has paused, not on every key', async () => {
+    const { useDebounce: realUseDebounce } =
+      await vi.importActual<typeof import('@openmrs/esm-react-utils')>('@openmrs/esm-react-utils');
+    vi.mocked(useDebounce).mockImplementation(realUseDebounce);
     vi.useFakeTimers();
     render(<Registry />);
 

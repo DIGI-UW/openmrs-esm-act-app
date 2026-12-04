@@ -12,7 +12,14 @@ import {
   TableHeader,
   TableRow,
 } from '@carbon/react';
-import { formatDate, InPatientPictogram, isDesktop, useConfig, useLayoutType } from '@openmrs/esm-framework';
+import {
+  formatDate,
+  getCoreTranslation,
+  InPatientPictogram,
+  isDesktop,
+  useConfig,
+  useLayoutType,
+} from '@openmrs/esm-framework';
 import { MayEnterForm } from '../access/may-enter-form';
 import { useRecordDose } from '../due-for-prophylaxis/record-dose.component';
 import { useOpenFormBesideList } from '../open-form-beside-list';
@@ -97,8 +104,8 @@ export function WaitingListTable() {
   const columns: Array<{ key: string; header: string; text: (waiting: WaitingRow) => string; daysPending?: boolean }> =
     [
       { key: 'actId', header: t('actId', 'ACT ID'), text: text('rhd_id') },
-      { key: 'sex', header: t('sex', 'Sex'), text: text('sex') },
-      { key: 'age', header: t('age', 'Age'), text: text('age_years') },
+      { key: 'sex', header: getCoreTranslation('sex'), text: text('sex') },
+      { key: 'age', header: getCoreTranslation('age'), text: text('age_years') },
       {
         key: 'dateOfBirth',
         header: t('dateOfBirth', 'Date of birth'),
@@ -116,7 +123,7 @@ export function WaitingListTable() {
         text: (waiting) => String(waiting.daysPending ?? ''),
         daysPending: true,
       },
-      { key: 'district', header: t('district', 'District'), text: text('district') },
+      { key: 'district', header: getCoreTranslation('district'), text: text('district') },
       {
         key: 'contraindications',
         header: t('contraindications', 'Contraindications'),
@@ -189,7 +196,7 @@ export function WaitingListTable() {
                     {column.header}
                   </TableHeader>
                 ))}
-                <TableHeader aria-label={t('actions', 'Actions')} />
+                <TableHeader aria-label={getCoreTranslation('actions')} />
               </TableRow>
             </TableHead>
             <TableBody>
