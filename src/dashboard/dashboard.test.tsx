@@ -1536,6 +1536,22 @@ describe('Dashboard', () => {
       expect(headers).not.toContain('Medical optimisation');
     });
 
+    it("shows a consultation's date as the framework writes dates, and keeps DD/MM/YYYY in the CSV", async () => {
+      await signIn(undefined, figureRows);
+      await signInWith(['App: act.dashboard', 'Task: act.lists.export']);
+      renderPage();
+
+      const [consultations] = await screen.findAllByTestId('dashboard-measure-count');
+      await userEvent.click(within(consultations).getByRole('link'));
+
+      const [first] = await screen.findAllByTestId('dashboard-figure-row');
+      expect(within(first).getByText('01-Oct-2026')).toBeInTheDocument();
+      expect(within(first).queryByText('01/10/2026')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /^Download CSV\b/ }));
+      await vi.waitFor(() => expect(downloadCsv).toHaveBeenCalled());
+      expect(vi.mocked(downloadCsv).mock.calls.at(-1)[2][0].at(-1)).toBe('01/10/2026');
+    });
+
     it('names the Procedural waitlist as where a list opened from its recommendation figures came from', async () => {
       await signIn(undefined, figureRows);
       renderPage();

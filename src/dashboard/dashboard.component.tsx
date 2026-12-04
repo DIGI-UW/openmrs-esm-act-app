@@ -629,7 +629,7 @@ function Figures({
   const diagnosisNames: Record<string, string> = {
     'Rheumatic Heart Disease/Rheumatic Fever': t('rhd', 'RHD'),
     'Congenital heart disease': t('congenital', 'Congenital'),
-    'Other heart disease': getCoreTranslation('other'),
+    'Other heart disease': t('otherDisease', 'Other'),
   };
   const byBreakdown = (breakdown: string, column: string) =>
     diagnosesReport.rows

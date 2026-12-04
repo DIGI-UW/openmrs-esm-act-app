@@ -103,7 +103,8 @@ export function DashboardFigure({
     figure.figure === 'optimisation' ? measureLabel(t, figure.measure) : names.section,
     ...(dated ? [t('date', 'Date')] : []),
   ];
-  const cells = (row: Record<string, unknown>) => [
+  // The CSV keeps DD/MM/YYYY for the files and tools that read it; the screen uses the framework's date.
+  const cells = (row: Record<string, unknown>, day = (date: Date) => dayjs(date).format('DD/MM/YYYY')) => [
     String(row.rhd_id ?? ''),
     String(row.full_name ?? ''),
     row.age_years === null || row.age_years === undefined ? '' : String(row.age_years),
@@ -111,7 +112,7 @@ export function DashboardFigure({
     String(row.cardiac_clinic ?? ''),
     String(row.primary_care_clinic ?? ''),
     String(row.figure_value ?? ''),
-    ...(dated ? [row.figure_date ? dayjs(String(row.figure_date)).format('DD/MM/YYYY') : ''] : []),
+    ...(dated ? [row.figure_date ? day(dayjs(String(row.figure_date)).toDate()) : ''] : []),
   ];
 
   const chip = (key: string, text: string, remove: () => void) => (
@@ -178,7 +179,7 @@ export function DashboardFigure({
               identifiers
               filters={countParams}
               headers={headers}
-              rows={() => rows.map(cells)}
+              rows={() => rows.map((row) => cells(row))}
               disabled={!rows.length}
             />
           </div>
@@ -209,7 +210,7 @@ export function DashboardFigure({
                 {results.map((row, index) => (
                   <TableRow key={`${row.patient_uuid}-${index}`} data-testid="dashboard-figure-row">
                     {/* Skip the ACT ID column here; PatientCell shows it beneath the name and the CSV still holds it. */}
-                    {cells(row)
+                    {cells(row, (date) => formatDate(date, { time: false, noToday: true }))
                       .slice(1)
                       .map((cell, column) => (
                         <TableCell key={headers[column + 1]}>
