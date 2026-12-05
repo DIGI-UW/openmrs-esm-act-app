@@ -68,7 +68,8 @@ jobs:
 
             > This PR was automatically generated and will be automatically merged if checks pass.
           branch: 'chore/update-openmrs-deps'
-          author: 'OpenMRS Bot <infrastructure@openmrs.org>'
+          author: 'uwdigi <ci@uwdigi.org>'
+          committer: 'uwdigi <ci@uwdigi.org>'
           token: ${{ secrets.GH_BOT_TOKEN }}
           labels: |
             dependencies
