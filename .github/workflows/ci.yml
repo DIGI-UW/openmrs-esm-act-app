@@ -17,7 +17,6 @@ jobs:
   build:
     uses: openmrs/openmrs-contrib-gha-workflows/.github/workflows/build-frontend-module.yml@main
     with:
-      node_version: '20'
       pre_verify_command: yarn check-translations
 
   release:
@@ -27,7 +26,6 @@ jobs:
       id-token: write
     uses: openmrs/openmrs-contrib-gha-workflows/.github/workflows/release-frontend-module.yml@main
     with:
-      node_version: '20'
       publish: true
     secrets:
       NPM_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
