@@ -27,7 +27,7 @@ holds, so menus and quick actions follow the user's role.
 
 | | |
 | --- | --- |
-| Backend modules | webservices.rest 2.40.0+, [ACT Core](https://github.com/DIGI-UW/openmrs-module-actcore), cohort 3.7.3+, reportingrest 2.0.0+, patientflags 3.0.10+ |
+| Backend modules | webservices.rest 2.40.0+, [ACT Core](https://github.com/DIGI-UW/openmrs-module-actcore) 2.0.0+, cohort 3.7.3+, reportingrest 2.0.0+, patientflags 3.0.10+ |
 | Frontend apps | home, patient chart, forms and patient flags |
 
 ## Adding it to a distro
