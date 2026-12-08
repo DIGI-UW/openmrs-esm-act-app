@@ -1,14 +1,14 @@
 import React, { useMemo } from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { formatDate, useConfig } from '@openmrs/esm-framework';
+import { formatDate, useConfig, Worklist, type WorklistState } from '@openmrs/esm-framework';
 import { rowFlags } from '../registry/registry-filters';
 import { bothClinics, useRegistryReport, useSessionClinicReport } from '../registry/registry.resource';
 import { type ReportRow } from '../reports/report-dataset.resource';
 import { parseReportDate } from '../reports/report-date';
 import { useRhdFlagList } from '../rhd-flags/rhd-flag-lists.resource';
-import { type FlagWorklistConfig } from './flag-worklists';
-import { Worklist, type WorklistState, WorklistTable, whyKey } from './worklist.component';
+import { type FlagWorklistConfig, worklistStatus } from './flag-worklists';
+import { WorklistTable, whyKey } from './worklist.component';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -70,7 +70,7 @@ export default function FlagWorklist(state: WorklistState) {
     <Worklist
       state={state}
       title={title}
-      tone={tone}
+      status={worklistStatus[tone]}
       count={isLoading || registry.isLoading ? undefined : entries.length}
       error={error ?? registry.error}
       list={

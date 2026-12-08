@@ -13,6 +13,7 @@ import {
   openmrsFetch,
   useAssignedExtensions,
   useSession,
+  type WorklistState,
 } from '@openmrs/esm-framework';
 import { homePrivilege, signInWith } from '../access/sign-in.test-helper';
 import WorklistTiles from '../act-home/worklist-tiles.component';
@@ -26,7 +27,6 @@ import DueForProphylaxisWorklist from './due-for-prophylaxis-worklist.component'
 import FlagWorklist from './flag-worklist.component';
 import { flagWorklists } from './flag-worklists';
 import WaitingListWorklist from './waiting-list-worklist.component';
-import { type WorklistState } from './worklist.component';
 import Worklists from './worklists.component';
 
 // Who may record a form is may-enter-form's own test; here every form may be recorded.
@@ -105,7 +105,7 @@ const tableRows = () =>
 function stateFor({ children }: { children?: unknown }, id: string) {
   vi.mocked(Extension).mockClear();
   render(<>{(children as (extension: AssignedExtension) => React.ReactNode)({ id } as AssignedExtension)}</>);
-  return vi.mocked(Extension).mock.lastCall[0].state as unknown as WorklistState;
+  return vi.mocked(Extension).mock.lastCall[0].state as unknown as Extract<WorklistState, { view: 'choice' }>;
 }
 
 describe('Worklists page', () => {
@@ -196,8 +196,8 @@ describe('Flag worklist', () => {
     render(<FlagWorklist {...tile} />);
 
     expect(vi.mocked(useRhdFlagList)).toHaveBeenCalledWith('RHD lost to follow-up');
-    expect(screen.getByTestId('worklist-tile')).toHaveTextContent('2lostToFollowUp');
-    expect(screen.getByTestId('worklist-tile')).toHaveAttribute('data-tone', 'red');
+    expect(screen.getByRole('link')).toHaveTextContent('2lostToFollowUp');
+    expect(screen.getByRole('link').className).toMatch(/critical/);
     expect(screen.getByRole('link')).toHaveAttribute('href', '/worklists?list=this');
   });
 
@@ -216,7 +216,7 @@ describe('Flag worklist', () => {
     reports({ registry: [registryRow(1, 'RHD lost to follow-up')] });
 
     const { unmount } = render(<FlagWorklist {...tile} />);
-    expect(screen.getByTestId('worklist-tile')).toHaveTextContent('1lostToFollowUp');
+    expect(screen.getByRole('link')).toHaveTextContent('1lostToFollowUp');
     unmount();
     render(<FlagWorklist {...list} />);
 
@@ -458,8 +458,8 @@ describe('Due for prophylaxis worklist', () => {
   it('counts every patient due in the next 48 hours, due today or overdue, on a red tile', () => {
     render(<DueForProphylaxisWorklist {...tile} />);
 
-    expect(screen.getByTestId('worklist-tile')).toHaveTextContent('3Due for prophylaxis');
-    expect(screen.getByTestId('worklist-tile')).toHaveAttribute('data-tone', 'red');
+    expect(screen.getByRole('link')).toHaveTextContent('3Due for prophylaxis');
+    expect(screen.getByRole('link').className).toMatch(/critical/);
   });
 
   it('lists them with their prescription and why they are due, to record the dose from', () => {
@@ -485,14 +485,14 @@ describe('Confirmatory echo worklist', () => {
   it('counts the screen positive patients awaiting confirmation on an orange tile', () => {
     render(<ConfirmatoryEchoWorklist {...tile} />);
 
-    expect(screen.getByTestId('worklist-tile')).toHaveTextContent('1Diagnosis to confirm');
-    expect(screen.getByTestId('worklist-tile')).toHaveAttribute('data-tone', 'orange');
+    expect(screen.getByRole('link')).toHaveTextContent('1Diagnosis to confirm');
+    expect(screen.getByRole('link').className).toMatch(/warning/);
   });
 
   it('says on its tile what the list holds', () => {
     render(<ConfirmatoryEchoWorklist {...tile} />);
 
-    expect(screen.getByTestId('worklist-tile')).toHaveTextContent('Screened positive, no diagnosis details yet');
+    expect(screen.getByRole('link')).toHaveTextContent('Screened positive, no diagnosis details yet');
   });
 
   it('chooses its list on the Worklists page for every user, rather than leaving it', async () => {
@@ -591,7 +591,7 @@ describe('Worklists at the clinic you are signed in at', () => {
     reports({ registry });
 
     const { unmount } = render(<FlagWorklist {...tile} />);
-    await waitFor(() => expect(screen.getByTestId('worklist-tile')).toHaveTextContent(`${patients.length}lost`));
+    await waitFor(() => expect(screen.getByRole('link')).toHaveTextContent(`${patients.length}lost`));
     unmount();
     render(<FlagWorklist {...list} />);
 
@@ -614,7 +614,7 @@ describe('Worklists at the clinic you are signed in at', () => {
     render(<FlagWorklist {...tile} />);
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(screen.getByTestId('worklist-tile')).not.toHaveTextContent(/\d/);
+    expect(screen.getByRole('link')).not.toHaveTextContent(/\d/);
   });
 
   it("says a flag's tile could not load, rather than counting every clinic's patients, when the session location's kind cannot be read", async () => {
@@ -629,8 +629,8 @@ describe('Worklists at the clinic you are signed in at', () => {
 
     render(<FlagWorklist {...tile} />);
 
-    await waitFor(() => expect(screen.getByTestId('worklist-tile')).toHaveTextContent('Could not load this list'));
-    expect(screen.getByTestId('worklist-tile')).not.toHaveTextContent(/\d/);
+    await waitFor(() => expect(screen.getByRole('link')).toHaveTextContent('-'));
+    expect(screen.getByRole('link')).not.toHaveTextContent(/\d/);
   });
 
   it("counts the due list's patients whose cardiac clinic it is, by their registry row", async () => {
@@ -640,7 +640,7 @@ describe('Worklists at the clinic you are signed in at', () => {
 
     render(<DueForProphylaxisWorklist {...tile} />);
 
-    await waitFor(() => expect(screen.getByTestId('worklist-tile')).toHaveTextContent('1Due for prophylaxis'));
+    await waitFor(() => expect(screen.getByRole('link')).toHaveTextContent('1Due for prophylaxis'));
   });
 
   it("says the due tile could not load, rather than counting no one, when the registry cannot tell a cardiac clinic's patients", async () => {
@@ -656,8 +656,8 @@ describe('Worklists at the clinic you are signed in at', () => {
 
     render(<DueForProphylaxisWorklist {...tile} />);
 
-    await waitFor(() => expect(screen.getByTestId('worklist-tile')).toHaveTextContent('Could not load this list'));
-    expect(screen.getByTestId('worklist-tile')).not.toHaveTextContent(/\d/);
+    await waitFor(() => expect(screen.getByRole('link')).toHaveTextContent('-'));
+    expect(screen.getByRole('link')).not.toHaveTextContent(/\d/);
   });
 
   it('counts no one while the due report is still being evaluated', async () => {
@@ -673,7 +673,7 @@ describe('Worklists at the clinic you are signed in at', () => {
     render(<DueForProphylaxisWorklist {...tile} />);
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(screen.getByTestId('worklist-tile')).not.toHaveTextContent(/\d/);
+    expect(screen.getByRole('link')).not.toHaveTextContent(/\d/);
   });
 
   it.each([
@@ -690,6 +690,6 @@ describe('Worklists at the clinic you are signed in at', () => {
 
     render(<Worklist {...tile} />);
 
-    await waitFor(() => expect(screen.getByTestId('worklist-tile')).toHaveTextContent(`1${title}`));
+    await waitFor(() => expect(screen.getByRole('link')).toHaveTextContent(`1${title}`));
   });
 });
