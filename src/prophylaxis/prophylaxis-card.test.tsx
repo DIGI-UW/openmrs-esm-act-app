@@ -19,10 +19,10 @@ import { type Config, configSchema } from '../config-schema';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
 import ProphylaxisCard from './prophylaxis-card.component';
 
-// Who may record a form is may-enter-form's own test; here every form may be recorded.
-vi.mock('../access/may-enter-form', () => ({
+// Who may record a form is may-enter-form's own test; here the Record forms may be recorded.
+vi.mock('../access/may-enter-form', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   MayEnterForm: ({ children }: { children: React.ReactNode }) => children,
-  useMayEnterForm: () => true,
 }));
 vi.mock('../visits/open-form-in-visit', () => ({ useOpenFormInVisit: vi.fn() }));
 // The framework's test mock has no getAssignedExtensions, which reads a dashboard group's slot.
@@ -34,6 +34,7 @@ vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const config = getDefaultsFromConfigSchema(configSchema) as Config;
 const openForm = vi.fn();
+const clinicalForms = 'Task: act.enterClinicalForms';
 
 // Winnie Auma on the seeded distro, from actcore's prophylaxis endpoint.
 const winnie = {
@@ -47,8 +48,8 @@ const winnie = {
 };
 
 /**
- * The server: ACT Core's summary for every request but the patient's encounters, which hold `encounters`, and the
- * update's encounter type, which its edit privilege guards.
+ * The server: ACT Core's summary for every request but the patient's encounters, which hold `encounters`, the
+ * update's encounter type, which its edit privilege guards, and the consultation form, whose edit privilege a clinician holds.
  */
 function respondWith(
   summary: object | Error,
@@ -60,6 +61,9 @@ function respondWith(
     }
     if (String(url).includes('/encountertype/')) {
       return Promise.resolve({ data: { editPrivilege: { display: editPrivilege } } });
+    }
+    if (String(url).includes(`/form/${config.consultations.form}`)) {
+      return Promise.resolve({ data: { encounterType: { editPrivilege: { display: clinicalForms } } } });
     }
     if (String(url).includes('encounterType:(uuid),obs:(')) {
       return Promise.resolve({ data: { results: encounters, totalCount: encounters.length } });
@@ -415,6 +419,7 @@ describe('ProphylaxisCard', () => {
     });
 
     it('offers Start prophylaxis without saying "yet" to a patient with a prescription on record that ACT Core does not count as in force', async () => {
+      await signInWith(['Add Encounters', clinicalForms]);
       respondWith(
         { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
         {
@@ -430,6 +435,7 @@ describe('ProphylaxisCard', () => {
     });
 
     it('offers Start prophylaxis without saying "yet" to a patient whose consultation recorded None', async () => {
+      await signInWith(['Add Encounters', clinicalForms]);
       const none = {
         ...prescribed,
         obs: [
@@ -469,6 +475,7 @@ describe('ProphylaxisCard', () => {
         ],
       });
       const start = async (encounter: object) => {
+        await signInWith(['Add Encounters', clinicalForms]);
         const user = userEvent.setup();
         respondWith(
           { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
@@ -504,6 +511,42 @@ describe('ProphylaxisCard', () => {
         expect(launchWorkspace2).toHaveBeenCalledWith('act-update-prophylaxis-workspace');
         expect(openForm).not.toHaveBeenCalled();
       });
+
+      it("in today's update says Needs prescription to a user who may not record the update", async () => {
+        await signInWith(['Add Encounters', clinicalForms]);
+        respondWith(
+          { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
+          { encounters: [none(config.prophylaxisUpdate.encounterType, today)], editPrivilege: 'Task: act.update' },
+        );
+
+        renderCard();
+
+        expect(await screen.findByTestId('needs-prescription')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+      });
+
+      it("in today's update shows nothing to start while the update's privilege is being read", async () => {
+        await signInWith(['Add Encounters', clinicalForms]);
+        respondWith(
+          { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
+          { encounters: [none(config.prophylaxisUpdate.encounterType, today)] },
+        );
+        const served = mockOpenmrsFetch.getMockImplementation()!;
+        mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
+          String(url).includes('/encountertype/')
+            ? new Promise(() => undefined)
+            : served(url, ...(rest as []))) as never);
+
+        renderCard();
+
+        expect(await screen.findByText('No prescription')).toBeInTheDocument();
+        await waitFor(() =>
+          expect(mockOpenmrsFetch.mock.calls.some(([url]) => String(url).includes('/encountertype/'))).toBe(true),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(screen.queryByTestId('needs-prescription')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+      });
     });
 
     it('says -- for a patient with no prescription on record', async () => {
@@ -534,6 +577,7 @@ describe('ProphylaxisCard', () => {
   });
 
   it('offers Start prophylaxis, opening the consultation at its prophylaxis question, to a patient with none in force', async () => {
+    await signInWith(['Add Encounters', clinicalForms]);
     const user = userEvent.setup();
     respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
 
@@ -548,6 +592,7 @@ describe('ProphylaxisCard', () => {
   });
 
   it('says none is prescribed yet, and offers Start prophylaxis, only once the prescriptions have loaded', async () => {
+    await signInWith(['Add Encounters', clinicalForms]);
     respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
     const served = mockOpenmrsFetch.getMockImplementation()!;
     mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
@@ -561,7 +606,71 @@ describe('ProphylaxisCard', () => {
     expect(screen.queryByText(/No prophylaxis prescribed yet/)).not.toBeInTheDocument();
   });
 
+  it('says Needs prescription to a community clinician, who may not record a consultation', async () => {
+    respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
+
+    renderCard();
+
+    expect(await screen.findByTestId('needs-prescription')).toHaveTextContent('Needs prescription');
+    expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/No prophylaxis prescribed yet/)).not.toBeInTheDocument();
+  });
+
+  it('disables Start prophylaxis when the prescriptions cannot be read', async () => {
+    await signInWith(['Add Encounters', clinicalForms]);
+    respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
+    const served = mockOpenmrsFetch.getMockImplementation()!;
+    mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
+      String(url).includes('encounterType:(uuid),obs:(')
+        ? Promise.reject(new Error('Privilege required: Get Encounters'))
+        : served(url, ...(rest as []))) as never);
+
+    renderCard();
+
+    const button = await screen.findByRole('button', { name: /^Start prophylaxis/ });
+    await waitFor(() =>
+      expect(mockOpenmrsFetch.mock.calls.some(([url]) => String(url).includes('encounterType:(uuid),obs:('))).toBe(
+        true,
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(button).toBeDisabled();
+  });
+
+  it('shows neither Start prophylaxis nor Needs prescription while the consultation form is being read', async () => {
+    await signInWith(['Add Encounters', clinicalForms]);
+    respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
+    const served = mockOpenmrsFetch.getMockImplementation()!;
+    mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
+      String(url).includes(`/form/${config.consultations.form}`)
+        ? new Promise(() => undefined)
+        : served(url, ...(rest as []))) as never);
+
+    renderCard();
+
+    expect(await screen.findByText('No prescription')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId('needs-prescription')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+  });
+
+  it('says Needs prescription when the consultation form cannot be read', async () => {
+    await signInWith(['Add Encounters', clinicalForms]);
+    respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
+    const served = mockOpenmrsFetch.getMockImplementation()!;
+    mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
+      String(url).includes(`/form/${config.consultations.form}`)
+        ? Promise.reject(new Error('Privilege required: Get Forms'))
+        : served(url, ...(rest as []))) as never);
+
+    renderCard();
+
+    expect(await screen.findByTestId('needs-prescription')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+  });
+
   it('disables Start prophylaxis while a form is being opened', async () => {
+    await signInWith(['Add Encounters', clinicalForms]);
     respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
     vi.mocked(useOpenFormInVisit).mockReturnValue({ open: openForm, isOpening: true });
 

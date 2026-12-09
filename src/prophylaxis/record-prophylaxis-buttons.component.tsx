@@ -3,12 +3,13 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, Tag } from '@carbon/react';
 import { AddIcon, launchWorkspace2, useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
-import { MayEnterForm, useMayEnterForm } from '../access/may-enter-form';
+import { MayEnterForm, useFormDefinition, useMayEnterForm } from '../access/may-enter-form';
 import { type Config } from '../config-schema';
 import { heldBpgStep, useNextSteps } from '../next-steps/next-steps.resource';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
 import { usePrescription } from './prescription.resource';
 import { useProphylaxisSummary } from './prophylaxis.resource';
+import { useMayUpdateProphylaxis } from './update-prophylaxis.component';
 import styles from '../styles/summary-card.scss';
 
 /**
@@ -16,7 +17,8 @@ import styles from '../styles/summary-card.scss';
  * change the regimen, keeps both. A held BPG drops only this button: a withheld dose is still recorded from All forms.
  * With no prophylaxis in force, Start prophylaxis opens the consultation at its prophylaxis question, for a user who
  * may record a consultation; anyone else is told the patient needs a prescription. ACT Core counts only a day's first
- * prescription, so on the day of one Start prophylaxis edits it: a consultation in place, an update in its workspace.
+ * prescription, so on the day of one Start prophylaxis edits it: a consultation in place, an update in its workspace,
+ * which also needs the user to hold the update's privilege.
  */
 export function RecordProphylaxisButtons({ patientUuid }: { patientUuid: string }) {
   const { t } = useTranslation();
@@ -25,33 +27,45 @@ export function RecordProphylaxisButtons({ patientUuid }: { patientUuid: string 
   const clinician = Boolean(user) && userHasAccess(clinicianPrivilege, user);
   const { open: openForm, isOpening } = useOpenFormInVisit(patientUuid);
   const mayPrescribe = useMayEnterForm(consultations.form);
+  const { isLoading: isLoadingForm } = useFormDefinition(consultations.form);
+  const { may: mayUpdate, isLoading: isLoadingUpdateType } = useMayUpdateProphylaxis();
   const { summary } = useProphylaxisSummary(patientUuid);
   const held = heldBpgStep(useNextSteps(nextSteps.enabled ? patientUuid : null).steps);
   const prescribed = summary?.type;
-  const { prescription, isLoading: isLoadingPrescription } = usePrescription(patientUuid, prophylaxisUpdate.concepts);
+  const {
+    prescription,
+    error: prescriptionError,
+    isLoading: isLoadingPrescription,
+  } = usePrescription(patientUuid, prophylaxisUpdate.concepts);
+  const recordedToday = prescription?.day === dayjs().format('YYYY-MM-DD') ? prescription : null;
+  const toUpdate = recordedToday !== null && recordedToday.encounter.encounterType.uuid !== consultations.encounterType;
 
   const startProphylaxis = () => {
-    if (prescription?.day !== dayjs().format('YYYY-MM-DD')) {
+    if (!recordedToday) {
       openForm(consultations.form, consultations.concepts.prophylaxis);
-    } else if (prescription.encounter.encounterType.uuid === consultations.encounterType) {
-      openForm(consultations.form, consultations.concepts.prophylaxis, prescription.encounter.uuid);
+    } else if (!toUpdate) {
+      openForm(consultations.form, consultations.concepts.prophylaxis, recordedToday.encounter.uuid);
     } else {
       launchWorkspace2('act-update-prophylaxis-workspace');
     }
   };
 
-  if (summary?.status === 'none' && mayPrescribe) {
+  if (summary?.status === 'none' && mayPrescribe && (!toUpdate || mayUpdate)) {
     return (
       <Button
         kind="ghost"
         size="sm"
         renderIcon={(props) => <AddIcon size={16} {...props} />}
-        disabled={isOpening || isLoadingPrescription}
+        disabled={isOpening || isLoadingPrescription || Boolean(prescriptionError)}
         onClick={startProphylaxis}
       >
         {t('startProphylaxis', 'Start prophylaxis')}
       </Button>
     );
+  }
+  // Who may start it is not known yet, so neither the button nor Needs prescription shows.
+  if (summary?.status === 'none' && (isLoadingForm || (toUpdate && isLoadingUpdateType))) {
+    return null;
   }
   if (summary?.status === 'none') {
     return (
