@@ -859,7 +859,7 @@ export const configSchema = {
         { uuid: 'fb8b6676-689b-5daa-83f7-1456210c587f', label: 'Oral Erythromycin' },
         { uuid: 'f6f25d63-bd1a-51cb-9596-e74a19759429', label: 'Oral Clarithromycin' },
         { uuid: '1af922b8-acee-56c8-b184-eaef4e58e23a', label: 'Oral Azithromycin' },
-        { uuid: '5622AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', label: 'Other non-coded' },
+        { uuid: '5622AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', label: 'Other' },
       ],
       _description:
         "The regimens Update prophylaxis offers, as the consultation form's Secondary Antibiotic Prophylaxis does.",
@@ -891,7 +891,7 @@ export const configSchema = {
         { uuid: '148888AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', label: 'Anaphylaxis' },
         { uuid: 'eaf16fa9-03d7-5846-94c3-b02805889ed9', label: 'Provider Stopped' },
         { uuid: '39af49bd-5dd0-5acd-8ffb-260bc83dbfd7', label: 'Patient Preference' },
-        { uuid: '5622AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', label: 'Other non-coded' },
+        { uuid: '5622AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', label: 'Other' },
       ],
       _description:
         "The reasons Update prophylaxis offers for stopping, as the consultation form's Reason Stopped does.",
