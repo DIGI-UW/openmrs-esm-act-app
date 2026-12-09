@@ -23,7 +23,7 @@ function backend(overrides: Record<string, unknown> = {}) {
   const calls: Array<Call> = [];
   mockOpenmrsFetch.mockImplementation((async (url: string, init?: { method?: string; body?: unknown }) => {
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body });
-    const path = url.replace(/^https?:\/\/[^/]+/, '').replace('/ws/rest/v1', '');
+    const path = url.replace(/^https?:\/\/[^/]+/, '').replace(/^(\/openmrs)?\/ws\/rest\/v1/, '');
     const match = Object.keys(overrides).find((prefix) => path.startsWith(prefix));
     if (match) {
       const given = overrides[match];
