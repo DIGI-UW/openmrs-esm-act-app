@@ -992,6 +992,8 @@
   "startConsultation": "Start consultation",
   "startDate": "Start date",
   "started": "Started",
+  "startProphylaxis": "Start prophylaxis",
+  "startProphylaxisInConsultation": "No prophylaxis prescribed yet. Start it in a consultation visit.",
   "startScanning": "Start scanning",
   "startSomeoneOnCare": "Start someone on care",
   "status": "Status",

@@ -27,9 +27,21 @@ test.describe('As cl', () => {
       await expect(chartPage.nextStep('Echocardiogram')).toContainText('No echocardiogram recorded');
     });
 
-    await test.step('And the Prophylaxis card says a prescription is needed', async () => {
-      await expect(page.getByText('Needs prescription')).toBeVisible();
+    await test.step('And the Prophylaxis card offers to start prophylaxis in a consultation visit', async () => {
+      await expect(page.getByRole('button', { name: 'Start prophylaxis' })).toBeVisible();
+      await expect(page.getByText('No prophylaxis prescribed yet. Start it in a consultation visit.')).toBeVisible();
       await expect(chartPage.summaryField('Last dose')).toHaveText('--');
+    });
+
+    await test.step('When I start prophylaxis, the Consultation Visit form opens at its prophylaxis question', async () => {
+      await page.getByRole('button', { name: 'Start prophylaxis' }).click();
+      await expect(page.getByRole('banner', { name: 'Workspace header' })).toContainText('Consultation Visit');
+      await expect(
+        page
+          .getByRole('group', { name: 'Secondary Antibiotic Prophylaxis', exact: true })
+          .getByRole('combobox')
+          .first(),
+      ).toBeInViewport();
     });
   });
 

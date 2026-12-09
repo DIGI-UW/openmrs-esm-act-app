@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Tag } from '@carbon/react';
 import { AddIcon, useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
-import { MayEnterForm } from '../access/may-enter-form';
+import { MayEnterForm, useMayEnterForm } from '../access/may-enter-form';
 import { type Config } from '../config-schema';
 import { heldBpgStep, useNextSteps } from '../next-steps/next-steps.resource';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
@@ -12,17 +12,33 @@ import styles from '../styles/summary-card.scss';
 /**
  * Record BPG and Record oral, or only the one for the type prescribed once the summary says which. A clinician, who may
  * change the regimen, keeps both. A held BPG drops only this button: a withheld dose is still recorded from All forms.
+ * With no prophylaxis in force, Start prophylaxis opens the consultation at its prophylaxis question, for a user who
+ * may record a consultation; anyone else is told the patient needs a prescription.
  */
 export function RecordProphylaxisButtons({ patientUuid }: { patientUuid: string }) {
   const { t } = useTranslation();
-  const { prophylaxisCard, nextSteps, clinicianPrivilege } = useConfig<Config>();
+  const { prophylaxisCard, nextSteps, clinicianPrivilege, consultations } = useConfig<Config>();
   const { user } = useSession();
   const clinician = Boolean(user) && userHasAccess(clinicianPrivilege, user);
   const { open: openForm, isOpening } = useOpenFormInVisit(patientUuid);
+  const mayPrescribe = useMayEnterForm(consultations.form);
   const { summary } = useProphylaxisSummary(patientUuid);
   const held = heldBpgStep(useNextSteps(nextSteps.enabled ? patientUuid : null).steps);
   const prescribed = summary?.type;
 
+  if (summary?.status === 'none' && mayPrescribe) {
+    return (
+      <Button
+        kind="ghost"
+        size="sm"
+        renderIcon={(props) => <AddIcon size={16} {...props} />}
+        disabled={isOpening}
+        onClick={() => openForm(consultations.form, consultations.concepts.prophylaxis)}
+      >
+        {t('startProphylaxis', 'Start prophylaxis')}
+      </Button>
+    );
+  }
   if (summary?.status === 'none') {
     return (
       <span className={styles.needsPrescription} data-testid="needs-prescription">

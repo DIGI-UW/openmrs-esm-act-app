@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SkeletonText } from '@carbon/react';
 import { CardHeader, ConfigurableLink, formatDate, parseDate, useConfig } from '@openmrs/esm-framework';
+import { useMayEnterForm } from '../access/may-enter-form';
 import { useChartPagePath } from '../chart-page-path';
 import { type Config } from '../config-schema';
 import { patientChartUrl } from '../patient-chart-url';
@@ -39,12 +40,15 @@ const date = (value: string | null) => (value ? formatDate(parseDate(value), { t
 /** A fraction as a whole percentage, as ACT 2.0 showed adherence. */
 const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
-/** The patient summary's prophylaxis: regimen, its start and duration, last and next dose, on-time count, and the forms to record a dose. */
+/** The patient summary's prophylaxis: regimen, its start and duration, last and next dose, on-time count, and the forms to record a dose or, with none in force, to start prophylaxis. */
 export default function ProphylaxisCard({ patientUuid, title, historyLink = true }: ProphylaxisCardProps) {
   const { t } = useTranslation();
   const { summary, error } = useProphylaxisSummary(patientUuid);
-  const { prophylaxisUpdate } = useConfig<Config>();
-  const { prescription } = usePrescription(patientUuid, prophylaxisUpdate.concepts);
+  const { prophylaxisUpdate, consultations } = useConfig<Config>();
+  const { prescription, history } = usePrescription(patientUuid, prophylaxisUpdate.concepts);
+  const mayPrescribe = useMayEnterForm(consultations.form);
+  // ACT Core's 'none' also covers a stopped course and a recorded None, where "yet" would mislead.
+  const neverPrescribed = summary?.status === 'none' && history !== null && !prescription;
   const prescribed = prescription?.main;
   const regimenLabel = useRegimenLabel();
   const pagePath = useChartPagePath('act-prophylaxis-dashboard-link');
@@ -141,6 +145,11 @@ export default function ProphylaxisCard({ patientUuid, title, historyLink = true
             </div>
           ))}
         </dl>
+      )}
+      {neverPrescribed && mayPrescribe && (
+        <p className={styles.note}>
+          {t('startProphylaxisInConsultation', 'No prophylaxis prescribed yet. Start it in a consultation visit.')}
+        </p>
       )}
     </div>
   );
