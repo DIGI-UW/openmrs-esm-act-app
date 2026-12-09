@@ -1,4 +1,5 @@
 import React from 'react';
+import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signInWith } from '../access/sign-in.test-helper';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -8,6 +9,7 @@ import {
   type AssignedExtension,
   getAssignedExtensions,
   getDefaultsFromConfigSchema,
+  launchWorkspace2,
   openmrsFetch,
   restBaseUrl,
   useAssignedExtensions,
@@ -46,7 +48,7 @@ const winnie = {
 
 /**
  * The server: ACT Core's summary for every request but the patient's encounters, which hold `encounters`, and the
- * update's encounter type, which its edit privilege guards. A form, the consultation included, comes back unguarded.
+ * update's encounter type, which its edit privilege guards.
  */
 function respondWith(
   summary: object | Error,
@@ -450,6 +452,60 @@ describe('ProphylaxisCard', () => {
       expect(screen.queryByText(/No prophylaxis prescribed yet/)).not.toBeInTheDocument();
     });
 
+    describe('Start prophylaxis beside a None recorded', () => {
+      const today = dayjs().format('YYYY-MM-DD');
+      const none = (encounterType: string, day: string) => ({
+        ...prescribed,
+        encounterDatetime: `${day}T09:00:00.000+0000`,
+        encounterType: { uuid: encounterType },
+        obs: [
+          {
+            ...prescribed.obs[0],
+            groupMembers: [
+              { uuid: 'm1', concept: { uuid: concepts.prescription }, value: { uuid: concepts.none, display: 'None' } },
+              prescribed.obs[0].groupMembers[1],
+            ],
+          },
+        ],
+      });
+      const start = async (encounter: object) => {
+        const user = userEvent.setup();
+        respondWith(
+          { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
+          { encounters: [encounter] },
+        );
+        renderCard();
+        const button = await screen.findByRole('button', { name: /^Start prophylaxis/ });
+        await waitFor(() => expect(button).toBeEnabled());
+        await user.click(button);
+      };
+
+      it('on an earlier day opens a new consultation', async () => {
+        await start(none(config.consultations.encounterType, '2026-06-10'));
+
+        expect(openForm).toHaveBeenCalledWith(config.consultations.form, config.consultations.concepts.prophylaxis);
+        expect(launchWorkspace2).not.toHaveBeenCalled();
+      });
+
+      it("in today's consultation opens that consultation, as ACT Core ignores a second one the same day", async () => {
+        await start(none(config.consultations.encounterType, today));
+
+        expect(openForm).toHaveBeenCalledWith(
+          config.consultations.form,
+          config.consultations.concepts.prophylaxis,
+          'e1',
+        );
+        expect(launchWorkspace2).not.toHaveBeenCalled();
+      });
+
+      it("in today's update opens Update prophylaxis, which edits that update in place", async () => {
+        await start(none(config.prophylaxisUpdate.encounterType, today));
+
+        expect(launchWorkspace2).toHaveBeenCalledWith('act-update-prophylaxis-workspace');
+        expect(openForm).not.toHaveBeenCalled();
+      });
+    });
+
     it('says -- for a patient with no prescription on record', async () => {
       respondWith(winnie);
 
@@ -491,7 +547,7 @@ describe('ProphylaxisCard', () => {
     expect(screen.queryByRole('button', { name: /^Record oral/ })).not.toBeInTheDocument();
   });
 
-  it('says none is prescribed yet only once the prescriptions have loaded', async () => {
+  it('says none is prescribed yet, and offers Start prophylaxis, only once the prescriptions have loaded', async () => {
     respondWith({ ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' });
     const served = mockOpenmrsFetch.getMockImplementation()!;
     mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
@@ -501,7 +557,7 @@ describe('ProphylaxisCard', () => {
 
     renderCard();
 
-    expect(await screen.findByRole('button', { name: /^Start prophylaxis/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Start prophylaxis/ })).toBeDisabled();
     expect(screen.queryByText(/No prophylaxis prescribed yet/)).not.toBeInTheDocument();
   });
 
