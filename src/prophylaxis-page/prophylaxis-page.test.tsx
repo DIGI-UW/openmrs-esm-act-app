@@ -97,6 +97,8 @@ const timing = [
   { date: '2026-07-02', onTime: null },
 ];
 
+const consultationForm = getDefaultsFromConfigSchema<Config>(configSchema).consultations.form;
+
 function serve({
   injections = bpg,
   oralEntries = [] as Array<object>,
@@ -109,6 +111,11 @@ function serve({
   mockOpenmrsFetch.mockImplementation(((url: string) => {
     if (url.includes('/encountertype/')) {
       return Promise.resolve({ data: { editPrivilege: { display: editPrivilege } } });
+    }
+    if (url.includes(`/form/${consultationForm}`)) {
+      return Promise.resolve({
+        data: { encounterType: { editPrivilege: { display: 'Task: act.enterClinicalForms' } } },
+      });
     }
     if (url.includes('/actcore/prophylaxis')) {
       return summary instanceof Error ? Promise.reject(summary) : Promise.resolve({ data: summary });
@@ -457,15 +464,28 @@ describe('ProphylaxisPage', () => {
     expect(screen.queryByRole('button', { name: /^Update prophylaxis/ })).not.toBeInTheDocument();
   });
 
-  it('says so when a patient with no prescription has no BPG injection, saying Needs prescription', async () => {
+  it('offers Start prophylaxis to a user who may record a consultation, for a patient with no prescription', async () => {
+    await signInWith(['Add Encounters', 'Task: act.enterClinicalForms']);
     serve({ injections: [], summary: { type: null, status: 'none' } });
 
     renderPage();
 
     expect(await screen.findByText('There are no BPG injections to display')).toBeInTheDocument();
-    expect(screen.getByTestId('needs-prescription')).toHaveTextContent('Needs prescription');
+    expect(await screen.findByRole('button', { name: /^Start prophylaxis/ })).toBeInTheDocument();
+    expect(screen.getByText('No prophylaxis prescribed yet. Start it in a consultation visit.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Record BPG/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Record oral/ })).not.toBeInTheDocument();
+  });
+
+  it('says Needs prescription, with nothing to start, to a community clinician, who may not record a consultation', async () => {
+    await signInWith(['Add Encounters']);
+    serve({ injections: [], summary: { type: null, status: 'none' } });
+
+    renderPage();
+
+    expect(await screen.findByTestId('needs-prescription')).toHaveTextContent('Needs prescription');
+    expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/No prophylaxis prescribed yet/)).not.toBeInTheDocument();
   });
 
   it('leads with the current prescription as the Prophylaxis card shows it, with its actions and no link to itself', async () => {

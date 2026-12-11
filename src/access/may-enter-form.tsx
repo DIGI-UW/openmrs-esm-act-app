@@ -18,8 +18,13 @@ export function mayEnter(
  */
 export function useMayEnterForm(formUuid: string) {
   const { user } = useSession();
-  const { data: form } = useSWRImmutable(formUuid ? ['act-form', formUuid] : null, () => fetchForm(formUuid));
+  const { data: form } = useFormDefinition(formUuid);
   return Boolean(user && form) && mayEnter(form, user);
+}
+
+/** The form with its encounter type's edit privilege, cached under one key for every check of who may record it. */
+export function useFormDefinition(formUuid: string) {
+  return useSWRImmutable(formUuid ? ['act-form', formUuid] : null, () => fetchForm(formUuid));
 }
 
 /** Renders its children only for a user who may record the form. */
