@@ -1,13 +1,21 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatDate, useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
+import {
+  formatDate,
+  useConfig,
+  userHasAccess,
+  useSession,
+  Worklist,
+  type WorklistState,
+  WorklistSection,
+} from '@openmrs/esm-framework';
 import { PRIVILEGE_SCREEN_POSITIVE } from '../constants';
 import { type Config } from '../config-schema';
 import { bothClinics, useSessionClinicReport } from '../registry/registry.resource';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { parseReportDate } from '../reports/report-date';
 import { ScreenPositiveTable } from '../screen-positive/screen-positive.component';
-import { Worklist, type WorklistState, WorklistSection, WorklistTable, whyKey } from './worklist.component';
+import { WorklistTable, whyKey } from './worklist.component';
 
 /**
  * The patients who screened positive and whose diagnosis has no details yet. A user who has Diagnosis to confirm
@@ -36,7 +44,7 @@ export default function ConfirmatoryEchoWorklist(state: WorklistState) {
     <Worklist
       state={state}
       title={title}
-      tone="orange"
+      status="warning"
       count={isLoading ? undefined : rows.length}
       description={t('diagnosisToConfirmTileDescription', 'Screened positive, no diagnosis details yet')}
       error={error}
