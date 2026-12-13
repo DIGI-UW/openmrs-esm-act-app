@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Extension, ExtensionSlot } from '@openmrs/esm-framework';
-import { type WorklistState } from '../worklists/worklist.component';
+import { Extension, ExtensionSlot, type WorklistState } from '@openmrs/esm-framework';
 import { worklistsSlot, worklistsUrl } from '../worklists/worklists.meta';
 import { ActHomeCard } from './act-home-card.component';
 import styles from './worklist-tiles.scss';

@@ -1,5 +1,10 @@
-import { Type, validators } from '@openmrs/esm-framework';
-import { type WorklistTone } from './worklist.component';
+import { Type, validators, type WorklistStatus } from '@openmrs/esm-framework';
+
+/** Red for a list of patients at risk, orange for a list of care that is due. */
+export type WorklistTone = 'red' | 'orange';
+
+/** The framework status that shows each tone. */
+export const worklistStatus: Record<WorklistTone, WorklistStatus> = { red: 'critical', orange: 'warning' };
 
 export interface FlagWorklistConfig {
   flag: string;

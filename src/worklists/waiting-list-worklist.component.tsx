@@ -1,11 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useConfig } from '@openmrs/esm-framework';
+import { useConfig, Worklist, type WorklistState, WorklistSection } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { bothClinics, useSessionClinicReport } from '../registry/registry.resource';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { WaitingListTable } from '../waiting-list/waiting-list.component';
-import { Worklist, type WorklistState, WorklistSection } from './worklist.component';
 
 /** The patients waiting for a procedure, shown as the Procedural waiting list shows them, with its filters and ranking. */
 export default function WaitingListWorklist(state: WorklistState) {
@@ -17,7 +16,7 @@ export default function WaitingListWorklist(state: WorklistState) {
     <Worklist
       state={state}
       title={title}
-      tone="red"
+      status="critical"
       count={isLoading ? undefined : rows.length}
       error={error}
       list={
