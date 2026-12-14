@@ -159,10 +159,6 @@ export function figureNames(t: TFunction, figure: Figure, cascadeSteps: Config['
 /** { endDate } for a picked day; nothing for today, so the report uses the server's today. */
 export const asOfParams = (asOf: string): Record<string, string> => (asOf ? { endDate: asOf } : {});
 
-/** The latest day a picker offers: the server's today, or the browser's where that is later. */
-export const latestDay = (serverToday: string) =>
-  dayjs(serverToday).isAfter(dayjs(), 'day') ? dayjs(serverToday).toDate() : new Date();
-
 /** An as-of day for a label, or the word for today while no day is known. */
 export const asOfLabel = (asOf: string) =>
   asOf ? formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }) : formatDate(new Date(), { time: false });

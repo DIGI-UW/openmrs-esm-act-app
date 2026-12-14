@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import {
@@ -42,15 +42,29 @@ export default function ReportView() {
   const limit = useClinicLimit();
   const id = useMemo(() => new URLSearchParams(window.location.search).get('report'), []);
   const entry = reportsFor(reportCatalogue, limit).find((candidate) => candidate.id === id);
-  const [startDate, setStartDate] = useState(() => dayjs().subtract(12, 'month').toDate());
-  const [endDate, setEndDate] = useState(() => new Date());
+  // Picked YYYY-MM-DD dates, or '' so the report takes the server's today and the 12 months before.
+  const [chosenStart, setChosenStart] = useState('');
+  const [chosenEnd, setChosenEnd] = useState('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ColumnSort | null>(null);
-  const backwards = dayjs(startDate).isAfter(endDate, 'day');
-  // Plain dates, as a zoned midnight reads as the day before on a server behind the browser's time zone.
-  const params = useMemo(() => ({ startDate: isoDate(startDate), endDate: isoDate(endDate) }), [startDate, endDate]);
+  // Held across loads so the pickers keep the server's today while a new range loads.
+  const [serverToday, setServerToday] = useState('');
+  const knownEnd = chosenEnd || serverToday;
+  const endDate = knownEnd || isoDate(new Date());
+  const startDate = chosenStart || isoDate(dayjs(endDate).subtract(12, 'month').toDate());
+  // Compares against the server's today, not endDate, which falls back to the browser's date.
+  const backwards = Boolean(chosenStart && knownEnd) && chosenStart > knownEnd;
+  const params = useMemo(
+    () => ({ ...(chosenStart && { startDate: chosenStart }), ...(chosenEnd && { endDate: chosenEnd }) }),
+    [chosenStart, chosenEnd],
+  );
   const dataset = useReportDataset(entry && !backwards ? entry.report : null, params);
   const { columns } = dataset;
+  useEffect(() => {
+    if (dataset.today) {
+      setServerToday(dataset.today);
+    }
+  }, [dataset.today]);
 
   const visible = useMemo(() => {
     if (!entry) {
@@ -155,16 +169,16 @@ export default function ReportView() {
             <OpenmrsDatePicker
               id="report-view-start-date"
               labelText={t('fromDate', 'From')}
-              value={startDate}
-              onChange={(date) => date && setStartDate(date)}
+              value={dayjs(startDate).toDate()}
+              onChange={(date) => date && setChosenStart(isoDate(date))}
             />
             <OpenmrsDatePicker
               id="report-view-end-date"
               labelText={t('toDate', 'To')}
-              value={endDate}
+              value={dayjs(endDate).toDate()}
               invalid={backwards}
               invalidText={t('endBeforeStart', 'The end is before the start')}
-              onChange={(date) => date && setEndDate(date)}
+              onChange={(date) => date && setChosenEnd(isoDate(date))}
             />
             <Search
               className={styles.search}
@@ -178,7 +192,7 @@ export default function ReportView() {
               name={entry.id}
               list={`report:${entry.label}`}
               identifiers
-              filters={{ startDate: params.startDate, endDate: params.endDate, searched: search.trim() ? 'yes' : 'no' }}
+              filters={{ startDate, endDate, searched: search.trim() ? 'yes' : 'no' }}
               headers={columns.map(columnHeader)}
               rows={() => visible.map((row) => columns.map((column) => cellText(row[column.name], column.datatype)))}
               disabled={!visible.length}

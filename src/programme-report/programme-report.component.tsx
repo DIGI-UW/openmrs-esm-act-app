@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import {
   ContentSwitcher,
@@ -107,13 +108,7 @@ export function ByFacilityTable({ rows, isLoading }: { rows: Array<ReportRow>; i
         )}
       </p>
       {isLoading ? (
-        <DataTableSkeleton
-          role="progressbar"
-          columnCount={4}
-          rowCount={4}
-          showHeader={false}
-          showToolbar={false}
-        />
+        <DataTableSkeleton role="progressbar" columnCount={4} rowCount={4} showHeader={false} showToolbar={false} />
       ) : rows.length ? (
         <div className={styles.tableContainer}>
           <Table size={desktop ? 'sm' : 'lg'}>
@@ -162,8 +157,11 @@ function ProgrammeNumbers({ clinicFilters }: { clinicFilters: boolean }) {
   const [chosenScope, setChosenScope] = useState<Record<string, string>>();
   const scope = chosenScope ?? (sessionScope.status === 'ready' ? sessionScope.params : undefined);
   const [kind, setKind] = useState<PeriodKind>('month');
-  const choices = useMemo(() => periods(kind), [kind]);
-  const [chosen, setChosen] = useState<string>(choices[0].key);
+  // Takes the newest period from the server's today once known, not from the browser's month.
+  const [serverToday, setServerToday] = useState<string>();
+  const choices = useMemo(() => periods(kind, serverToday ? dayjs(serverToday) : undefined), [kind, serverToday]);
+  // '' for the newest period, which the server's today can change.
+  const [chosen, setChosen] = useState('');
   const period = choices.find((choice) => choice.key === chosen) ?? choices[0];
   // Plain dates, as a zoned midnight reads as the day before on a server behind the browser's time zone.
   const params = useMemo(
@@ -177,6 +175,11 @@ function ProgrammeNumbers({ clinicFilters }: { clinicFilters: boolean }) {
   const { counted, countParams, pending } = useCountParams(params);
   const programme = useReportDataset(scope && counted ? programmeReport.report : null, countParams);
   const { rows, error } = programme;
+  useEffect(() => {
+    if (programme.today) {
+      setServerToday(programme.today);
+    }
+  }, [programme.today]);
   const isLoading = programme.isLoading || pending;
 
   const timed = sum(rows, 'bpg_timed');
@@ -206,7 +209,7 @@ function ProgrammeNumbers({ clinicFilters }: { clinicFilters: boolean }) {
           selectedIndex={kind === 'month' ? 0 : 1}
           onChange={({ name }: { name: PeriodKind }) => {
             setKind(name);
-            setChosen(periods(name)[0].key);
+            setChosen('');
           }}
         >
           <Switch name="month" text={t('month', 'Month')} />

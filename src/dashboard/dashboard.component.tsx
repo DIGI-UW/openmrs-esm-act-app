@@ -72,7 +72,6 @@ import {
   type Figure,
   FigureLinks,
   figureKeys,
-  latestDay,
   measureLabel,
   type Section as FigureSection,
   sections,
@@ -1390,7 +1389,7 @@ function ScreeningFromRegistrations({
               labelText={t('registeredTo', 'Registered to')}
               value={dayjs(end).toDate()}
               minDate={dayjs(start).toDate()}
-              maxDate={latestDay(serverToday)}
+              maxDate={dayjs(serverToday).toDate()}
               onChange={pickDate('end')}
             />
           </div>
@@ -1674,12 +1673,12 @@ export default function Dashboard() {
     urlKeys,
     sessionScope.status === 'ready' ? sessionScope.params : sessionScope.status === 'error' ? {} : 'pending',
   );
-  // Keeps '' for today rather than the browser's date, so reports count to the server's today.
-  const asOf = url.asOf;
   const [serverToday, setServerToday] = useState<string>();
+  // '' for today, and for a link's day on or after the server's today, so reports count to it.
+  const asOf = serverToday && url.asOf >= serverToday ? '' : url.asOf;
   const today = serverToday ?? dayjs().format('YYYY-MM-DD');
   const shownDay = asOf || serverToday || '';
-  const setAsOf = (day: string) => setUrl({ asOf: day === today ? '' : day });
+  const setAsOf = (day: string) => setUrl({ asOf: day >= today ? '' : day });
   const scope = useMemo(
     () =>
       pending
@@ -1799,6 +1798,7 @@ export default function Dashboard() {
             onFigure={(next) => setUrl({ ...noFigure, ...next })}
             onScope={setScope}
             onAsOf={setAsOf}
+            onServerToday={setServerToday}
             onBack={() => go(noFigure)}
           />
         ) : (
@@ -1810,7 +1810,7 @@ export default function Dashboard() {
                 labelText={t('figuresAsOf', 'Figures as of')}
                 value={shownDay ? dayjs(shownDay).toDate() : new Date()}
                 minDate={dayjs(earliestAsOf).toDate()}
-                maxDate={latestDay(today)}
+                maxDate={dayjs(today).toDate()}
                 onChange={(date) => {
                   const day = date && dayjs(date).format('YYYY-MM-DD');
                   // The picker reports a year at each digit typed, as 0002, 0020 and 0202 on the way to 2026.

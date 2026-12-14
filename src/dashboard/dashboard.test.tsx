@@ -8,6 +8,7 @@ import { DonutChart, SimpleBarChart } from '@carbon/charts-react';
 import {
   getDefaultsFromConfigSchema,
   launchWorkspace2,
+  OpenmrsDatePicker,
   openmrsFetch,
   showSnackbar,
   useLayoutType,
@@ -340,6 +341,14 @@ const paramsOf = (report: string) =>
     .mocked(useReportDataset)
     .mock.calls.filter(([uuid]) => uuid === report)
     .at(-1)?.[1];
+
+const latestDayOf = (id: string) =>
+  dayjs(
+    vi
+      .mocked(OpenmrsDatePicker)
+      .mock.calls.filter(([props]) => props.id === id)
+      .at(-1)?.[0].maxDate as Date,
+  ).format('YYYY-MM-DD');
 
 const page = () => (
   <SWRConfig value={{ provider: () => new Map() }}>
@@ -713,6 +722,27 @@ describe('Dashboard', () => {
     expect(paramsOf(REGISTRANTS)).toEqual({ endDate: today });
     fireEvent.change(picker, { target: { value: serverToday } });
     expect(paramsOf(REGISTRANTS)).toEqual({});
+  });
+
+  it("offers the server's today as the latest day to pick when the browser is a day behind", async () => {
+    serverToday = dayjs().add(1, 'day').format('YYYY-MM-DD');
+    await signIn();
+    renderPage();
+
+    await vi.waitFor(() => expect(latestDayOf('dashboard-as-of')).toBe(serverToday));
+    expect(latestDayOf('dashboard-registered-to')).toBe(serverToday);
+  });
+
+  it("offers no day after the server's today, and counts the browser's day as today, when the browser is a day ahead", async () => {
+    serverToday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
+    await signIn();
+    renderPage();
+
+    await vi.waitFor(() => expect(latestDayOf('dashboard-as-of')).toBe(serverToday));
+    expect(latestDayOf('dashboard-registered-to')).toBe(serverToday);
+    fireEvent.change(screen.getByLabelText('Figures as of'), { target: { value: today } });
+    expect(paramsOf(REGISTRANTS)).toEqual({});
+    expect(window.location.search).not.toContain('asOf');
   });
 
   it('evaluates the dated reports as of the date chosen', async () => {
@@ -1499,6 +1529,19 @@ describe('Dashboard', () => {
         cardiacClinic: 'lira',
         breakdown: 'registered',
       });
+    });
+
+    it("counts a link's as-of day that is the server's today as today, with no As of chip", async () => {
+      await signIn(undefined, figureRows);
+      window.history.replaceState(
+        null,
+        '',
+        `/openmrs/spa/home/act-dashboard?asOf=${serverToday}&figure=registrants&breakdown=registered`,
+      );
+      renderPage();
+
+      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ breakdown: 'registered' }));
+      expect(screen.queryByRole('button', { name: /^As of / })).not.toBeInTheDocument();
     });
 
     it('hands the banner and the date chip their values unescaped, as a procedure or a formatted date can carry a slash', async () => {

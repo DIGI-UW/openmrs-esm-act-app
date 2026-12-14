@@ -385,6 +385,20 @@ describe('Reports', () => {
     expect(dayjs(lastParams().endDate).diff(start, 'month')).toBe(2);
   });
 
+  it("offers the server's month as the newest period once the report gives its today, on a browser still in the month before", async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T20:00:00Z'), toFake: ['Date'] });
+    dataset({ today: '2027-01-01' });
+    await atLocation(['RHD Tertiary']);
+    renderPage();
+
+    await waitFor(() => expect(lastParams()).toMatchObject({ startDate: '2027-01-01', endDate: '2027-01-31' }));
+    const months = screen.getByRole('combobox', { name: 'Period' });
+    expect(within(months).getAllByRole('option')[1]).toHaveValue('2026-12-01');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Quarter' }));
+    expect(lastParams()).toMatchObject({ startDate: '2027-01-01', endDate: '2027-03-31' });
+  });
+
   it('says so when the report cannot be loaded', async () => {
     await atLocation(['RHD Tertiary']);
     dataset({ rows: [], error: new Error('boom') });

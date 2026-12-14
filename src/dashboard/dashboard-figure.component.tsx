@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import {
@@ -54,6 +54,7 @@ export function DashboardFigure({
   onFigure,
   onScope,
   onAsOf,
+  onServerToday,
   onBack,
 }: {
   figure: Figure;
@@ -69,6 +70,7 @@ export function DashboardFigure({
   onFigure: (figure: Figure) => void;
   onScope: (scope: Scope) => void;
   onAsOf: (asOf: string) => void;
+  onServerToday: (serverToday: string) => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
@@ -83,6 +85,11 @@ export function DashboardFigure({
   // Until the answers load, a category the URL asks for cannot be told from one no answer names.
   const pending = limitPending || failed || (Boolean(categoryPending) && takesCategory(figure));
   const report = useReportDataset(counted && !pending ? patientsReport(dashboard, figure.figure) : null, countParams);
+  useEffect(() => {
+    if (report.today) {
+      onServerToday(report.today);
+    }
+  }, [report.today, onServerToday]);
   const { rows } = report;
   const { results, paginationProps } = usePagedRows(rows, params);
   const names = figureNames(t, figure, careCascade.steps);

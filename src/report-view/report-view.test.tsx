@@ -117,21 +117,51 @@ describe('ReportView', () => {
     expect(screen.getByText('Could not load the report')).toBeInTheDocument();
   });
 
-  it('asks the dataset for plain YYYY-MM-DD dates, twelve months back to today by default', () => {
+  it("sends no dates by default, and shows the twelve months to the server's today once the report gives it", async () => {
+    const serverToday = dayjs().add(1, 'day').format('YYYY-MM-DD');
+    const yearBack = dayjs(serverToday).subtract(12, 'month').format('YYYY-MM-DD');
+    dataset({ today: serverToday });
     render(<ReportView />);
 
-    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({
-      startDate: dayjs().subtract(12, 'month').format('YYYY-MM-DD'),
-      endDate: dayjs().format('YYYY-MM-DD'),
-    });
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({});
+    await vi.waitFor(() => expect(screen.getByLabelText('To')).toHaveValue(dayjs(serverToday).format('DD/MM/YYYY')));
+    expect(screen.getByLabelText('From')).toHaveValue(dayjs(yearBack).format('DD/MM/YYYY'));
+    expect(csv.props).toMatchObject({ filters: { startDate: yearBack, endDate: serverToday } });
+  });
+
+  it('asks the dataset for the plain YYYY-MM-DD dates picked', () => {
+    render(<ReportView />);
+    const end = dayjs().subtract(2, 'month').format('YYYY-MM-DD');
+    const start = dayjs().subtract(6, 'month').format('YYYY-MM-DD');
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: end } });
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({ endDate: end });
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: start } });
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({ startDate: start, endDate: end });
+  });
+
+  it("judges a picked start against the server's today, which may be after the browser's", () => {
+    const serverToday = dayjs().add(1, 'day').format('YYYY-MM-DD');
+    dataset({ today: serverToday });
+    render(<ReportView />);
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: serverToday } });
+
+    expect(screen.queryByText('The end is before the start')).not.toBeInTheDocument();
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)).toEqual([visitsReport().report, { startDate: serverToday }]);
   });
 
   it('runs no report while the end is before the start, and says so', () => {
+    dataset({ today: dayjs().format('YYYY-MM-DD') });
     render(<ReportView />);
-    vi.mocked(useReportDataset).mockClear();
 
     fireEvent.change(screen.getByLabelText('To'), {
       target: { value: dayjs().subtract(2, 'year').format('YYYY-MM-DD') },
+    });
+    expect(screen.queryByText('The end is before the start')).not.toBeInTheDocument();
+    vi.mocked(useReportDataset).mockClear();
+    fireEvent.change(screen.getByLabelText('From'), {
+      target: { value: dayjs().subtract(1, 'year').format('YYYY-MM-DD') },
     });
 
     expect(screen.getByText('The end is before the start')).toBeInTheDocument();
