@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Button,
   DataTableSkeleton,
   InlineNotification,
   Pagination,
@@ -17,6 +18,7 @@ import {
   Tag,
 } from '@carbon/react';
 import {
+  ConfigurableLink,
   formatDate,
   getCoreTranslation,
   isDesktop,
@@ -54,6 +56,7 @@ import { type RegistrySort, sortRegistry } from './registry-sort';
 import { sortHeaderProps } from '../table-filters/column-sort';
 import { FilterEmptyState, TableEmptyState } from '../table-filters/empty-state.component';
 import { PatientCell } from '../patient-cell/patient-cell.component';
+import { useFindPatient } from '../patient-search/find-patient';
 import styles from './registry.scss';
 
 const chartUrl = (row: ReportRow) => patientChartUrl(row.patient_uuid);
@@ -75,6 +78,7 @@ function RegistryTable() {
   // Coming back from a chart paints the cached rows, then evaluates the report again for what the chart changed.
   const { rows, isLoading, error } = useRegistryReport();
   const [filters, setFilters, filtersPending] = useRegistryFilters();
+  const find = useFindPatient();
   const scope = useSessionClinicScope();
   const kind = scope.status === 'ready' ? scope.kind : 'none';
   // Each kind of clinic has its filters; a value in the URL for a filter not shown has nothing to clear it with, so
@@ -105,6 +109,9 @@ function RegistryTable() {
       ),
     [rows, filters, offered],
   );
+  // A clinic filter not offered is ignored by the list, so the note must not name it either.
+  const cardiacShown = offered.has('cardiac') ? filters.cardiac : '';
+  const primaryCareShown = offered.has('primaryCare') ? filters.primaryCare : '';
   const [sort, setSort] = useState<RegistrySort | null>(null);
   const sorted = useMemo(() => sortRegistry(shown, sort), [shown, sort]);
   const { results, paginationProps } = usePagedRows(sorted, filters);
@@ -293,6 +300,34 @@ function RegistryTable() {
           />
         )}
       </div>
+      {(cardiacShown || primaryCareShown) && (
+        <p className={styles.clinicNote}>
+          <span>
+            {cardiacShown && primaryCareShown
+              ? t(
+                  'registryClinicsNote',
+                  'Listing only the patients at both {{cardiac}} and {{primaryCare}}. Find a patient searches every clinic.',
+                  { cardiac: cardiacShown, primaryCare: primaryCareShown, interpolation: { escapeValue: false } },
+                )
+              : t(
+                  'registryClinicNote',
+                  'Listing only the patients of {{clinic}}. Find a patient searches every clinic.',
+                  {
+                    clinic: cardiacShown || primaryCareShown,
+                    interpolation: { escapeValue: false },
+                  },
+                )}
+          </span>
+          {find.inPanel ? (
+            <Button kind="ghost" size="sm" onClick={find.open}>
+              {t('findPatient', 'Find a patient')}
+            </Button>
+          ) : (
+            <ConfigurableLink to={find.url}>{t('findPatient', 'Find a patient')}</ConfigurableLink>
+          )}
+        </p>
+      )}
+      {find.panel}
       <div className={styles.actions}>
         <DownloadCsvButton
           name="registry"

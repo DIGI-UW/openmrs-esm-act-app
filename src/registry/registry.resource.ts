@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
-import dayjs from 'dayjs';
 import { useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { type ReportRow, useReportDataset } from '../reports/report-dataset.resource';
 import { useSessionClinicScope } from '../session-clinic';
 
+// Sends no endDate, so the report counts up to the server's today rather than the browser's.
+const everyEnrolment = { startDate: '1900-01-01' };
+
 /** The registry report's rows: every patient on the registry, as the Registry and the worklists show them. */
 export function useRegistryReport(enabled = true) {
   const { registry } = useConfig<Config>();
-  const params = useMemo(() => ({ startDate: '1900-01-01', endDate: dayjs().format('YYYY-MM-DD') }), []);
-  return useReportDataset(enabled ? registry.report : null, params);
+  return useReportDataset(enabled ? registry.report : null, everyEnrolment);
 }
 
 /** Whether a registry row's patient is enrolled now and alive, so on lists of patients to act on. */

@@ -45,6 +45,14 @@
   border-bottom: none;
 }
 
+.clinicNote {
+  @include type.type-style('body-01');
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-03;
+  margin-bottom: layout.$spacing-05;
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

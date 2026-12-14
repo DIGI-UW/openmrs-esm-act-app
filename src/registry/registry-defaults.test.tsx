@@ -59,6 +59,48 @@ describe('Registry defaults', () => {
     expect(vi.mocked(openmrsFetch).mock.calls[0][0]).toContain('/location/session-location');
   });
 
+  it("says the list holds one clinic's patients while a clinic is chosen, and offers Find a patient for every clinic", async () => {
+    await atLocation('Gulu RRH', ['Login Location', 'RHD District']);
+
+    renderRegistry();
+
+    expect(
+      await screen.findByText('Listing only the patients of Gulu RRH. Find a patient searches every clinic.'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Find a patient' }));
+    expect(screen.getByRole('dialog', { name: 'Find a patient' })).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Cardiac clinic'), '');
+    expect(screen.queryByText(/Find a patient searches every clinic/)).not.toBeInTheDocument();
+  });
+
+  it('names no clinic the session is not offered, as a link carrying one does not filter the list by it', async () => {
+    window.history.replaceState(null, '', `${registryUrl}?cardiac=Gulu+RRH`);
+    await atLocation('Anyeke HCIV', ['Login Location', 'RHD Community']);
+
+    renderRegistry();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByText(/Gulu RRH/)).not.toBeInTheDocument();
+  });
+
+  it('links Find a patient to the page set in the config where the site keeps the search off the panel', async () => {
+    await atLocation('Gulu RRH', ['Login Location', 'RHD District']);
+    const config = getDefaultsFromConfigSchema(configSchema) as Config;
+    vi.mocked(useConfig<Config>).mockReturnValue({
+      ...config,
+      quickActions: { ...config.quickActions, findPatientInPanel: false, findPatientUrl: '/openmrs/spa/search?query=' },
+    });
+
+    renderRegistry();
+
+    expect(await screen.findByRole('link', { name: 'Find a patient' })).toHaveAttribute(
+      'href',
+      '/openmrs/spa/search?query=',
+    );
+    expect(screen.queryByRole('button', { name: 'Find a patient' })).not.toBeInTheDocument();
+  });
+
   it("opens on the active patients of the session's primary care clinic", async () => {
     await atLocation('Anyeke HCIV', ['Login Location', 'RHD Community']);
 

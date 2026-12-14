@@ -28,6 +28,9 @@ export function dataCompleteness(row: ReportRow | undefined) {
   return Math.round((100 * complete) / active);
 }
 
+// Sends no dates, so the KPI report counts the seven days to the server's today.
+const lastSevenDays = {};
+
 /**
  * Four at-a-glance tiles, from the programme report for the month and the KPI report for the last seven days. Both
  * return counts only, so the page downloads no patient rows.
@@ -44,12 +47,8 @@ export function InstanceAdminKpis() {
     }),
     [],
   );
-  const week = useMemo(
-    () => ({ startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') }),
-    [],
-  );
   const programme = useReportDataset(programmeReport.report, month);
-  const counts = useReportDataset(instanceAdminKpis.report, week);
+  const counts = useReportDataset(instanceAdminKpis.report, lastSevenDays);
   const row = counts.rows[0];
   const entered = count(row, 'encounters');
   const completeness = dataCompleteness(row);

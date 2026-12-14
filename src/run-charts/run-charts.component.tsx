@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, ContentSwitcher, InlineNotification, Select, SelectItem, SkeletonText, Switch } from '@carbon/react';
@@ -134,8 +134,6 @@ export default function RunCharts() {
         ? ('pending' as const)
         : {
             metric: defaultMetric,
-            from: isoDay(dayjs().subtract(12, 'month').toDate()),
-            to: isoDay(new Date()),
             points: defaultPeriod as string,
           },
     [limit.status],
@@ -151,8 +149,14 @@ export default function RunCharts() {
 
   const limited = limit.status === 'ready';
   const metric = isMetric(filters.metric) ? filters.metric : defaultMetric;
-  const from = validDay(filters.from) ? filters.from : isoDay(dayjs().subtract(12, 'month').toDate());
-  const to = validDay(filters.to) ? filters.to : isoDay(new Date());
+  // Sends no range unless one is picked, so ACT Core charts the 12 months to the server's today.
+  const chosenFrom = validDay(filters.from) ? filters.from : '';
+  const chosenTo = validDay(filters.to) ? filters.to : '';
+  // Held across loads so the pickers keep the server's today while a new chart loads.
+  const [serverToday, setServerToday] = useState('');
+  const knownTo = chosenTo || serverToday;
+  const to = knownTo || isoDay(new Date());
+  const from = chosenFrom || isoDay(dayjs(to).subtract(12, 'month').toDate());
   // A longer range in days is refused, so Day is offered only while the range allows it.
   const longRange = dayjs(to).diff(dayjs(from), 'day') > MOST_DAILY_DAYS;
   const period: RunChartPeriod =
@@ -164,12 +168,26 @@ export default function RunCharts() {
       : (clinics[0]?.uuid ?? limit.uuids[0] ?? '')
     : filters.clinic;
   const clinicName = useClinicName(clinics, clinic);
-  const backwards = dayjs(from).isAfter(to, 'day');
+  // Compares against the server's today, not to, which falls back to the browser's date.
+  const backwards = Boolean(chosenFrom && knownTo) && dayjs(chosenFrom).isAfter(knownTo, 'day');
   const waiting = pending || limit.status === 'pending' || (limited && !clinic);
   const params: RunChartParams | null =
-    waiting || backwards ? null : { metric, clinic: clinic || null, startDate: from, endDate: to, points: period };
+    waiting || backwards
+      ? null
+      : {
+          metric,
+          clinic: clinic || null,
+          ...(chosenFrom && { startDate: chosenFrom }),
+          ...(chosenTo && { endDate: chosenTo }),
+          points: period,
+        };
 
   const chart = useRunChart(params);
+  useEffect(() => {
+    if (!chosenTo && chart.endDate) {
+      setServerToday(chart.endDate);
+    }
+  }, [chosenTo, chart.endDate]);
   const held = withValue(chart.points);
   const hasChart = held.length >= MIN_POINTS_FOR_CHART;
   // A running total gets no median or shifts: it would sit on one side of the median, then the other, whatever care did.

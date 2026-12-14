@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { Trans, useTranslation } from 'react-i18next';
 import {
@@ -67,9 +67,12 @@ import {
 import { type ExportSection, sectionAttribute } from './dashboard-export';
 import { DashboardExportButton, useSectionNames } from './dashboard-export.component';
 import {
+  asOfLabel,
+  asOfParams,
   type Figure,
   FigureLinks,
   figureKeys,
+  latestDay,
   measureLabel,
   type Section as FigureSection,
   sections,
@@ -539,10 +542,13 @@ function Figures({
   categoryPending,
   categoryError,
   onCategory,
+  onServerToday,
 }: {
   scope: Scope;
+  /** A picked day (YYYY-MM-DD), or '' for the server's today. */
   asOf: string;
   onShowAll: () => void;
+  onServerToday: (serverToday: string) => void;
   category: string;
   categoryName?: string;
   categories: Array<DiseaseCategory>;
@@ -552,7 +558,7 @@ function Figures({
 }) {
   const { t } = useTranslation();
   const { careCascade, dashboard } = useConfig<Config>();
-  const params = useMemo(() => ({ endDate: asOf, ...scope }), [asOf, scope]);
+  const params = useMemo(() => ({ ...asOfParams(asOf), ...scope }), [asOf, scope]);
   const clinics = useClinicNames(scope);
   const clinic = [clinics.cardiac, clinics.primaryCare].filter(Boolean).join(', ') || null;
 
@@ -563,6 +569,11 @@ function Figures({
     isLoading: report.isLoading || pending,
   });
   const registrantsReport = whileLimitRead(useReportDataset(counted ? dashboard.registrantsReport : null, countParams));
+  useEffect(() => {
+    if (registrantsReport.today) {
+      onServerToday(registrantsReport.today);
+    }
+  }, [registrantsReport.today, onServerToday]);
   const registrants = useMemo(() => registrantCounts(registrantsReport.rows), [registrantsReport.rows]);
   // Only sex, age and disease take the category; the tiles and status keep every disease.
   const categoryParams = useMemo(() => ({ ...countParams, category }), [countParams, category]);
@@ -574,7 +585,8 @@ function Figures({
   const activeCounted = category ? demographics.sex.reduce((sum, { value }) => sum + value, 0) : registrants.active;
 
   const cascadeReport = whileLimitRead(useReportDataset(counted ? careCascade.report : null, countParams));
-  const isPast = asOf < dayjs().format('YYYY-MM-DD');
+  const countedDay = asOf || registrantsReport.today || cascadeReport.today || '';
+  const isPast = Boolean(asOf) && asOf < (cascadeReport.today ?? dayjs().format('YYYY-MM-DD'));
   const { cascade, leftOutToday } = useMemo(() => {
     const steps = cascadeSteps(cascadeReport.rows, careCascade.steps);
     const dated = isPast ? steps.filter(({ step }) => !stepsCountedToday.includes(step)) : steps;
@@ -681,7 +693,7 @@ function Figures({
               { label: done, value: measure.done },
               { label: notDone, value: measure.notDone },
             ],
-        asOf,
+        countedDay,
       ),
     );
   const csvRows: Array<CountRow> = [
@@ -693,7 +705,7 @@ function Figures({
           { label: t('registered', 'Registered'), value: registrants.registered },
           { label: t('active', 'Active'), value: registrants.active },
         ],
-        asOf,
+        countedDay,
       ),
     ),
     ...loaded(cascadeReport, () =>
@@ -703,7 +715,7 @@ function Figures({
             keyFigures,
             '',
             [{ label: t('onSecondaryProphylaxis', 'On secondary prophylaxis'), value: prescribed }],
-            asOf,
+            countedDay,
           ),
     ),
     ...loaded(waitlistReport, () =>
@@ -714,24 +726,24 @@ function Figures({
           { label: t('waitingForAProcedure', 'Waiting for a procedure'), value: waitlist.patients },
           { label: t('openRecommendationsFigure', 'Open recommendations'), value: waitlist.total },
         ],
-        asOf,
+        countedDay,
       ),
     ),
     ...loaded(registrantsReport, () =>
-      countRows(t('registrantStatus', 'Registrant status'), '', registrants.status, asOf),
+      countRows(t('registrantStatus', 'Registrant status'), '', registrants.status, countedDay),
     ),
     ...loaded(cascadeReport, () =>
       countRows(
         t('rhdCareCascade', 'RHD care cascade'),
         '',
         cascade.map(({ label, value }) => ({ label: t(label), value })),
-        asOf,
+        countedDay,
       ),
     ),
     ...loaded({ ...demographicReport, ...categoryError }, () => [
-      ...countRows(activeName, withCategory(getCoreTranslation('sex')), demographics.sex, asOf),
-      ...countRows(activeName, withCategory(getCoreTranslation('age')), demographics.age, asOf),
-      ...countRows(activeName, withCategory(t('disease', 'Disease')), demographics.category, asOf),
+      ...countRows(activeName, withCategory(getCoreTranslation('sex')), demographics.sex, countedDay),
+      ...countRows(activeName, withCategory(getCoreTranslation('age')), demographics.age, countedDay),
+      ...countRows(activeName, withCategory(t('disease', 'Disease')), demographics.category, countedDay),
     ]),
     ...loaded(waitlistReport, () => [
       ...waitlist.rows.flatMap((row) =>
@@ -739,7 +751,7 @@ function Figures({
           waitlistSection,
           waitlistName(t, row.procedure),
           row.counts.map((value, index) => ({ label: waitlistName(t, waitlist.urgencies[index]), value })),
-          asOf,
+          countedDay,
         ),
       ),
     ]),
@@ -754,7 +766,7 @@ function Figures({
           { label: t('mitralBalloonValvuloplasty', 'Mitral balloon valvuloplasty'), value: waitlist.performed.bmv },
           { label: t('surgery', 'Surgery'), value: waitlist.performed.surgery },
         ],
-        asOf,
+        countedDay,
       ),
     ]),
     ...loaded(optimisationReport, () =>
@@ -765,14 +777,19 @@ function Figures({
     ),
     ...(dashboard.showScreening && !screeningReport.error && !diagnosesReport.error
       ? [
-          ...countRows(t('screeningCascade', 'Screening cascade'), t('cascade', 'Cascade'), screening, asOf),
+          ...countRows(t('screeningCascade', 'Screening cascade'), t('cascade', 'Cascade'), screening, countedDay),
           ...countRows(
             t('screeningCascade', 'Screening cascade'),
             t('whatTheDiagnosisFound', 'What the diagnosis found'),
             diagnoses,
-            asOf,
+            countedDay,
           ),
-          ...countRows(t('screeningCascade', 'Screening cascade'), t('rhdDetails', 'RHD details'), rhdDetails, asOf),
+          ...countRows(
+            t('screeningCascade', 'Screening cascade'),
+            t('rhdDetails', 'RHD details'),
+            rhdDetails,
+            countedDay,
+          ),
         ]
       : []),
   ];
@@ -1255,6 +1272,9 @@ const inOrder = (rows: Array<ReportRow>, breakdown: string, order: Array<string>
     .map((row) => ({ label: String(row.label), value: Number(row.patients ?? 0) }))
     .sort((a, b) => (order.indexOf(a.label) + 1 || 99) - (order.indexOf(b.label) + 1 || 99));
 
+/** The day 364 days before end, where the screening report starts when given no start. */
+const yearTo = (end: string) => dayjs(end).subtract(364, 'day').format('YYYY-MM-DD');
+
 /** The screening figures the registry can give from its registrations, for a registration period. */
 function ScreeningFromRegistrations({
   scope,
@@ -1270,12 +1290,25 @@ function ScreeningFromRegistrations({
   const { t } = useTranslation();
   const { dashboard } = useConfig<Config>();
   const [chosen, setChosen] = useState<{ start?: string; end?: string }>({});
-  const end = chosen.end ?? asOf;
-  const start =
-    chosen.start && chosen.start <= end ? chosen.start : dayjs(end).subtract(364, 'day').format('YYYY-MM-DD');
-  const params = useMemo(() => ({ startDate: start, endDate: end, ...scope }), [start, end, scope]);
+  // Sends no dates for today, so the report takes the server's today and the 364 days before it.
+  const sentEnd = chosen.end ?? asOf;
+  const sentStart = chosen.start && (!sentEnd || chosen.start <= sentEnd) ? chosen.start : undefined;
+  const params: Record<string, string> = useMemo(
+    () => ({
+      ...(sentEnd
+        ? { startDate: sentStart ?? yearTo(sentEnd), endDate: sentEnd }
+        : sentStart
+          ? { startDate: sentStart }
+          : {}),
+      ...scope,
+    }),
+    [sentStart, sentEnd, scope],
+  );
   const { counted, countParams, pending } = useCountParams(params);
   const report = useReportDataset(counted ? dashboard.screeningReport : null, countParams);
+  const serverToday = report.today ?? dayjs().format('YYYY-MM-DD');
+  const end = sentEnd || serverToday;
+  const start = params.startDate ?? yearTo(end);
   const { rows } = report;
   const registered = Number(rows.find((row) => row.breakdown === 'total')?.patients ?? 0);
   const female = Number(rows.find((row) => row.breakdown === 'female')?.patients ?? 0);
@@ -1286,7 +1319,8 @@ function ScreeningFromRegistrations({
   const pickDate = (key: 'start' | 'end') => (date: Date) => {
     const day = date && dayjs(date).format('YYYY-MM-DD');
     if (day && day >= earliestAsOf) {
-      setChosen((current) => ({ ...current, [key]: day }));
+      // Picking the server's today stores '', so the report keeps taking its own today.
+      setChosen((current) => ({ ...current, [key]: key === 'end' && day === serverToday ? '' : day }));
     }
   };
   const section = t('screeningFromRegistrations', 'Screening, from registrations');
@@ -1356,7 +1390,7 @@ function ScreeningFromRegistrations({
               labelText={t('registeredTo', 'Registered to')}
               value={dayjs(end).toDate()}
               minDate={dayjs(start).toDate()}
-              maxDate={new Date()}
+              maxDate={latestDay(serverToday)}
               onChange={pickDate('end')}
             />
           </div>
@@ -1640,9 +1674,11 @@ export default function Dashboard() {
     urlKeys,
     sessionScope.status === 'ready' ? sessionScope.params : sessionScope.status === 'error' ? {} : 'pending',
   );
-  // A plain date, as a zoned midnight reads as the day before on a server behind the browser's time zone.
-  const today = dayjs().format('YYYY-MM-DD');
-  const asOf = url.asOf || today;
+  // Keeps '' for today rather than the browser's date, so reports count to the server's today.
+  const asOf = url.asOf;
+  const [serverToday, setServerToday] = useState<string>();
+  const today = serverToday ?? dayjs().format('YYYY-MM-DD');
+  const shownDay = asOf || serverToday || '';
   const setAsOf = (day: string) => setUrl({ asOf: day === today ? '' : day });
   const scope = useMemo(
     () =>
@@ -1726,7 +1762,7 @@ export default function Dashboard() {
         <p>
           {clinicsCounted} ·{' '}
           {t('figuresAsOfDate', 'figures as of {{date}}', {
-            date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }),
+            date: asOfLabel(shownDay),
           })}
         </p>
         <p>
@@ -1772,9 +1808,9 @@ export default function Dashboard() {
               <OpenmrsDatePicker
                 id="dashboard-as-of"
                 labelText={t('figuresAsOf', 'Figures as of')}
-                value={dayjs(asOf).toDate()}
+                value={shownDay ? dayjs(shownDay).toDate() : new Date()}
                 minDate={dayjs(earliestAsOf).toDate()}
-                maxDate={new Date()}
+                maxDate={latestDay(today)}
                 onChange={(date) => {
                   const day = date && dayjs(date).format('YYYY-MM-DD');
                   // The picker reports a year at each digit typed, as 0002, 0020 and 0202 on the way to 2026.
@@ -1789,14 +1825,14 @@ export default function Dashboard() {
                   container={pageRef}
                   csvRows={csvRows}
                   csvLoading={csvParts.some((part) => csv[part]?.isLoading)}
-                  filters={{ endDate: asOf, ...scope }}
+                  filters={{ ...asOfParams(shownDay), ...scope }}
                   sectionFilters={{
                     rhdScreening: csv.rhdScreening?.filters,
                     registrations: csv.registrations?.filters,
                     active: categoryName ? { disease: categoryName } : undefined,
                   }}
                   clinics={clinicsCounted}
-                  asOf={asOf}
+                  asOf={shownDay}
                   showScreening={showScreening}
                 />
               </div>
@@ -1806,6 +1842,7 @@ export default function Dashboard() {
                 <Figures
                   scope={scope}
                   asOf={asOf}
+                  onServerToday={setServerToday}
                   onShowAll={() => setScope({})}
                   category={category}
                   categoryName={categoryName}

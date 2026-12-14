@@ -99,7 +99,7 @@ describe('CareCascade', () => {
 
     await waitFor(() => expect(screen.getAllByTestId('cascade-step')).toHaveLength(5));
     const [, params] = mockUseReportDataset.mock.lastCall;
-    expect(Object.keys(params)).toEqual(['endDate']);
+    expect(params).toEqual({});
     expect(screen.queryByText(/Patients enrolled at/)).not.toBeInTheDocument();
   });
 
@@ -114,10 +114,7 @@ describe('CareCascade', () => {
     render(<CareCascade />);
 
     await screen.findAllByTestId('cascade-step');
-    expect(mockUseReportDataset.mock.lastCall).toEqual([
-      careCascadeReport(),
-      { endDate: dayjs().format('YYYY-MM-DD'), ...scope, clinics: 'acimi' },
-    ]);
+    expect(mockUseReportDataset.mock.lastCall).toEqual([careCascadeReport(), { ...scope, clinics: 'acimi' }]);
   });
 
   it('evaluates nothing for a limited administrator whose account holds no clinic', async () => {
@@ -209,16 +206,17 @@ describe('CareCascade', () => {
     expect(widths).toEqual(['100%', '85%', '55%', '45%', '0%']);
   });
 
-  it('evaluates the configured report for today as a plain date', () => {
-    vi.useFakeTimers({ now: new Date(2026, 8, 28, 10, 30) });
-    dataset({ rows: cascade });
+  it("evaluates the configured report for the server's today and dates it so, whatever the browser's day", () => {
+    vi.useFakeTimers({ now: new Date('2026-12-13T21:30:00Z') });
+    dataset({ rows: cascade, today: '2026-12-14' });
 
     render(<CareCascade />);
 
     vi.useRealTimers();
     const [report, params] = mockUseReportDataset.mock.calls.at(-1);
     expect(report).toBe('9c6751ae-65fc-5f25-9aa6-8c65cb1dff68');
-    expect(params.endDate).toBe('2026-09-28');
+    expect(params).not.toHaveProperty('endDate');
+    expect(screen.getByText(/Report date: 14.Dec.2026/)).toBeInTheDocument();
   });
 
   it('evaluates the report set in the config', async () => {

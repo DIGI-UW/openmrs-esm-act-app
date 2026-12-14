@@ -21,7 +21,14 @@ import styles from './run-charts.scss';
  * every clinic, over the 12 months to the Dashboard's Figures as of date. A limited administrator gets their own
  * clinic, as every clinic's row cannot be limited.
  */
-export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; asOf: string }) {
+export function RunChartCard({
+  scope,
+  asOf,
+}: {
+  scope: Record<string, string>;
+  /** A picked day (YYYY-MM-DD), or '' for the server's today. */
+  asOf: string;
+}) {
   const { t } = useTranslation();
   const { clinicLocationTags } = useConfig<Config>();
   const limit = useClinicLimit();
@@ -39,11 +46,11 @@ export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; a
     : {
         metric: defaultMetric,
         clinic: clinic || null,
-        startDate: dayjs(asOf).subtract(12, 'month').format('YYYY-MM-DD'),
-        endDate: asOf,
+        // Sends no range for today, so ACT Core ends the chart on the server's today.
+        ...(asOf && { startDate: dayjs(asOf).subtract(12, 'month').format('YYYY-MM-DD'), endDate: asOf }),
         points: defaultPeriod,
       };
-  const isPast = asOf < dayjs().format('YYYY-MM-DD');
+  const isPast = Boolean(asOf);
   const chart = useRunChart(params);
   const held = withValue(chart.points);
   const median = held.length >= MIN_POINTS_FOR_MEDIAN && !accumulates(defaultMetric) ? chart.median : null;
@@ -57,7 +64,6 @@ export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; a
     query.set('clinic', clinic);
   }
   if (isPast) {
-    // The page opens on the Dashboard's range; its own default is the 12 months to today.
     query.set('from', dayjs(asOf).subtract(12, 'month').format('YYYY-MM-DD'));
     query.set('to', asOf);
   }

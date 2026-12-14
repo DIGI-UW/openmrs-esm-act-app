@@ -7,9 +7,10 @@ export interface RunChartParams {
   metric: string;
   /** A clinic's location uuid, or null for every clinic. */
   clinic: string | null;
-  /** YYYY-MM-DD. */
-  startDate: string;
-  endDate: string;
+  /** YYYY-MM-DD, or left out for a year before the end. */
+  startDate?: string;
+  /** YYYY-MM-DD, or left out for the server's today. */
+  endDate?: string;
   points: RunChartPeriod;
 }
 
@@ -29,7 +30,11 @@ export interface RunChart {
 
 /** The request for a range: the metric is left out, as ACT Core answers every metric at once. */
 function urlOf(params: RunChartParams) {
-  const query = new URLSearchParams({ startDate: params.startDate, endDate: params.endDate, points: params.points });
+  const query = new URLSearchParams({
+    ...(params.startDate && { startDate: params.startDate }),
+    ...(params.endDate && { endDate: params.endDate }),
+    points: params.points,
+  });
   if (params.clinic) {
     query.set('clinic', params.clinic);
   }
@@ -53,6 +58,8 @@ export function useRunChart(params: RunChartParams | null) {
   return {
     points: series?.points ?? [],
     median: series?.median ?? null,
+    /** The end ACT Core charted (YYYY-MM-DD), which is its today when the request left it out. */
+    endDate: data?.endDate,
     isLoading: Boolean(params) && isLoading,
     error: error as Error | undefined,
     mutate,

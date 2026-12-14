@@ -14,7 +14,7 @@ import {
 import { type Config } from '../config-schema';
 import { EnterProphylaxisSearch } from '../enter-prophylaxis/enter-prophylaxis.component';
 import { patientsOnProphylaxisDashboardMeta } from '../enter-prophylaxis/patients-on-prophylaxis.meta';
-import { PatientSearchPanel } from '../patient-search/patient-search-panel.component';
+import { useFindPatient } from '../patient-search/find-patient';
 import { useRolePermissionsAssigned } from '../role-permissions/role-permissions-dashboard-link.component';
 import { QuickActionTile } from './quick-action-tile.component';
 import styles from './quick-actions.scss';
@@ -37,20 +37,19 @@ export function RegisterPatientAction() {
 /** Find a patient: ACT's patient search over the page, or the configured page. */
 export function FindPatientAction() {
   const { t } = useTranslation();
-  const { quickActions } = useConfig<Config>();
-  const [open, setOpen] = useState(false);
+  const find = useFindPatient();
   const tile = {
     Icon: SearchIcon,
     label: t('findPatient', 'Find a patient'),
     subtitle: t('nameOrActId', 'Name or ACT ID'),
   };
-  if (!quickActions.findPatientInPanel) {
-    return <QuickActionTile {...tile} to={quickActions.findPatientUrl} />;
+  if (!find.inPanel) {
+    return <QuickActionTile {...tile} to={find.url} />;
   }
   return (
     <>
-      <QuickActionTile {...tile} onClick={() => setOpen(true)} />
-      {open && <PatientSearchPanel onClose={() => setOpen(false)} />}
+      <QuickActionTile {...tile} onClick={find.open} />
+      {find.panel}
     </>
   );
 }

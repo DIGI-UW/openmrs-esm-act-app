@@ -160,7 +160,6 @@ describe('Reports', () => {
     ]);
     expect(screen.getByRole('heading', { name: 'Care cascade' })).toBeInTheDocument();
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format('YYYY-MM-DD'),
       primaryCareClinic: 'session-location',
     });
   });
@@ -172,7 +171,6 @@ describe('Reports', () => {
     await screen.findAllByTestId('cascade-step');
 
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format('YYYY-MM-DD'),
       cardiacClinic: 'session-location',
     });
     expect(screen.queryByRole('link', { name: /Report/ })).not.toBeInTheDocument();
@@ -263,7 +261,6 @@ describe('Reports', () => {
 
       await screen.findAllByTestId('cascade-step');
       expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-        endDate: dayjs().format('YYYY-MM-DD'),
         ...scope,
         clinics: uuids.join(','),
       });
@@ -285,13 +282,13 @@ describe('Reports', () => {
     expect(reportCalls(cascadeUuid())).toHaveLength(0);
   });
 
-  it('sends the care cascade only the date for a user who is not limited', async () => {
+  it("sends the care cascade no clinic and no date for a user who is not limited, so it counts to the server's today", async () => {
     await atLocation(['Visit Location']);
 
     renderPage();
 
     await screen.findAllByTestId('cascade-step');
-    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({ endDate: dayjs().format('YYYY-MM-DD') });
+    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({});
   });
 
   it("counts the care cascade over a limited administrator's clinics at the clinics they choose", async () => {
@@ -304,7 +301,6 @@ describe('Reports', () => {
 
     await waitFor(() => expect(reportCalls(cascadeUuid()).at(-1)[1]).toHaveProperty('primaryCareClinic', 'acimi'));
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format('YYYY-MM-DD'),
       cardiacClinic: 'session-location',
       primaryCareClinic: 'acimi',
       clinics: 'acimi',

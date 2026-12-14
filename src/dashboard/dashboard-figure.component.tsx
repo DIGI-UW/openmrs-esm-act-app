@@ -19,6 +19,8 @@ import { useReportDataset } from '../reports/report-dataset.resource';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
 import { usePagedRows } from '../table-filters/paged-rows';
 import {
+  asOfLabel,
+  asOfParams,
   type Figure,
   figureNames,
   figureParams,
@@ -56,6 +58,7 @@ export function DashboardFigure({
 }: {
   figure: Figure;
   scope: Scope;
+  /** A picked day (YYYY-MM-DD), or '' for the server's today. */
   asOf: string;
   clinicNames: { cardiac?: string; primaryCare?: string };
   category?: string;
@@ -70,10 +73,9 @@ export function DashboardFigure({
 }) {
   const { t } = useTranslation();
   const { dashboard, careCascade } = useConfig<Config>();
-  const today = dayjs().format('YYYY-MM-DD');
   const filtered = Boolean(category) && takesCategory(figure);
   const params = useMemo(
-    () => ({ endDate: asOf, ...scope, ...figureParams(figure), ...(filtered && { category }) }),
+    () => ({ ...asOfParams(asOf), ...scope, ...figureParams(figure), ...(filtered && { category }) }),
     [asOf, scope, figure, filtered, category],
   );
   const { counted, countParams, pending: limitPending } = useCountParams(params);
@@ -161,14 +163,14 @@ export function DashboardFigure({
                 onScope(rest);
               },
             )}
-          {asOf !== today &&
+          {asOf &&
             chip(
               'asOf',
               t('asOfDate', 'As of {{date}}', {
-                date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }),
+                date: asOfLabel(asOf),
                 interpolation: { escapeValue: false },
               }),
-              () => onAsOf(today),
+              () => onAsOf(''),
             )}
         </div>
         {!report.error && !report.isLoading && !pending && (

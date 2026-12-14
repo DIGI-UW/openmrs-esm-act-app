@@ -815,6 +815,8 @@
   "registrantStatus": "Registrant status",
   "registrationsNotScreening": "Counts registered patients, not people screened: a screen-negative child is never registered.",
   "registry": "Registry",
+  "registryClinicNote": "Listing only the patients of {{clinic}}. Find a patient searches every clinic.",
+  "registryClinicsNote": "Listing only the patients at both {{cardiac}} and {{primaryCare}}. Find a patient searches every clinic.",
   "registryConsent": "Registry consent (recorded at registration):",
   "registryDescription": "Patients enrolled in the RHD Registry programme",
   "registryDescriptionAt": "Patients enrolled in the RHD Registry programme at {{clinic}}",

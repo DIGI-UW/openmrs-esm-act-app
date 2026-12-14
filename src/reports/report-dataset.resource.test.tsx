@@ -45,6 +45,20 @@ describe('useReportDataset', () => {
     expect(url).toContain(`/reportingrest/reportdata/${waitingListUuid}?`);
     expect(new URL(url, 'http://host').searchParams.get('clinic')).toBe('Kitgum & Lira');
     expect(new URL(url, 'http://host').searchParams.get('startDate')).toBe('2026-01-01');
+    expect(result.current.today).toBeUndefined();
+  });
+
+  it("gives the server's date the report was evaluated on, which a request with no endDate counts up to", async () => {
+    respond(() => ({
+      ...evaluated(rows),
+      context: {
+        contextValues: { start_of_today: '2026-12-14T00:00:00.000+0300', now: '2026-12-14T00:30:00.000+0300' },
+      },
+    }));
+
+    const { result } = renderDataset(waitingListUuid);
+
+    await waitFor(() => expect(result.current.today).toBe('2026-12-14'));
   });
 
   it('finds a report by its exact name among the reports whose names contain it', async () => {
