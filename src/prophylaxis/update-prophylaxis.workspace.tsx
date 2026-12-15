@@ -63,11 +63,12 @@ function UpdateForm({
       ? [main.regimen, ...prophylaxisUpdate.regimens]
       : prophylaxisUpdate.regimens;
   const chosen = regimens.find((one) => one.uuid === regimen);
-  // A stop stops the main prescription, so it may not be before that prescription's start.
-  const stopsFrom = main?.started ?? started;
+  const startsLater = Boolean(main && main.started > today);
   const valid =
-    Boolean(chosen && started && started <= today) &&
-    (!stopping || Boolean(stopped && reason && stopped >= stopsFrom && stopped <= today)) &&
+    // A start already recorded after today may be kept, so the rest of the form can still be saved.
+    Boolean(chosen && started && (started <= today || started === main?.started)) &&
+    // A stop stops the main prescription, so it may not be before that prescription's start.
+    (!stopping || Boolean(main && stopped && reason && stopped >= main.started && stopped <= today)) &&
     !saving;
 
   const chooseRegimen = (uuid: string) => {
@@ -199,13 +200,22 @@ function UpdateForm({
               onChange={(_, { checked }) => setStopping(checked)}
             />
           )}
+          {stopping && startsLater && (
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title={t('prophylaxisStartsLater', 'This prophylaxis starts after today')}
+              subtitle={t('prophylaxisStartsLaterExplanation', 'Correct its date started and save, then stop it.')}
+            />
+          )}
           {stopping && (
             <>
               <OpenmrsDatePicker
                 id="update-prophylaxis-stopped"
                 labelText={t('dateStopped', 'Date stopped')}
                 value={stopped || null}
-                minDate={stopsFrom || undefined}
+                minDate={main?.started}
                 maxDate={today}
                 onChange={(value) => setPickedStop(isoDay(value))}
               />

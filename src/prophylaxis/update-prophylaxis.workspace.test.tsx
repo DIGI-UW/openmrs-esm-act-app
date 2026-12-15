@@ -271,6 +271,35 @@ describe('UpdateProphylaxisWorkspace', () => {
     expect(stop).toBeEnabled();
   });
 
+  it("keeps a start already recorded after the server's today, and asks for it corrected before a stop", async () => {
+    vi.setSystemTime(new Date('2026-12-16T08:00:00.000Z'));
+    serve([prescribed('earlier', '2026-06-10T09:00:00.000+0000', '2026-12-20')], '2026-12-16T11:00:00.000+03:00');
+    await openUpdate();
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    await userEvent.selectOptions(screen.getByLabelText('Duration'), config.prophylaxisUpdate.durations[0].uuid);
+    expect(save).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('Date started'), { target: { value: '2026-12-21' } });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Date started'), { target: { value: '2026-12-20' } });
+    expect(save).toBeEnabled();
+
+    await userEvent.click(screen.getByLabelText('Stop this prophylaxis'));
+    expect(screen.getByText('This prophylaxis starts after today')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Reason stopped'), 'eaf16fa9-03d7-5846-94c3-b02805889ed9');
+    expect(screen.getByRole('button', { name: 'Stop prophylaxis' })).toBeDisabled();
+    await userEvent.click(screen.getByLabelText('Stop this prophylaxis'));
+    expect(screen.queryByText('This prophylaxis starts after today')).not.toBeInTheDocument();
+
+    await userEvent.click(save);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const [[, body]] = posts();
+    expect(memberValue(body.obs[0], concepts.dateStarted)).toBe('2026-12-20');
+    expect(body.obs.find((one) => one.concept === concepts.duration)?.value).toBe(
+      config.prophylaxisUpdate.durations[0].uuid,
+    );
+  });
+
   it("edits in place the update recorded on the server's today when the browser is still on the day before", async () => {
     vi.setSystemTime(new Date('2026-12-13T21:30:00.000Z'));
     serve([prescribed('todays', '2026-12-14T00:20:00.000+0300', '2026-12-14')], '2026-12-14T00:30:00.000+03:00');

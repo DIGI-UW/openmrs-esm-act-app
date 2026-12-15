@@ -754,6 +754,8 @@
   "prophylaxisOverdue": "Prophylaxis overdue",
   "prophylaxisPlan": "Prophylaxis plan",
   "prophylaxisRegimen": "Prophylaxis regimen",
+  "prophylaxisStartsLater": "This prophylaxis starts after today",
+  "prophylaxisStartsLaterExplanation": "Correct its date started and save, then stop it.",
   "prophylaxisStopped": "Prophylaxis stopped",
   "prophylaxisUpdated": "Prophylaxis updated",
   "prophylaxisUpToDate": "Prophylaxis up to date",
