@@ -135,10 +135,15 @@ export function statusOptionsOf({
   });
 }
 
+/** The server's present moment: a FHIR search bundle's stamp, which the server writes in its own zone. */
+const fetchServerNow = (url: string) =>
+  openmrsFetch<{ meta: { lastUpdated: string } }>(url).then((response) => response.data.meta.lastUpdated);
+
 /**
- * The patient's registry enrolment, the states its workflow offers, whether the person is dead, and the server's today
- * (YYYY-MM-DD) with a way to read it again. The server's today is the day of the FHIR search bundle's stamp, which the
- * server writes in its own zone: the clinic's, which the dates it stores are in, whatever the browser's zone or clock.
+ * The patient's registry enrolment, the states its workflow offers, whether the person is dead, and the server's
+ * present moment with a way to read it again, which fails when the server cannot be read. The server's moment is in its
+ * own zone, the clinic's, which the dates it stores are in, so its first ten characters are the clinic's today whatever
+ * the browser's zone or clock.
  */
 export function usePatientStatus(patientUuid: string | null, programUuid: string) {
   const enrolments = useSWR<Array<Enrolment>, Error>(
@@ -153,37 +158,33 @@ export function usePatientStatus(patientUuid: string | null, programUuid: string
     patientUuid ? `${restBaseUrl}/person/${patientUuid}?v=custom:(dead,deathDate,birthdate,gender)` : null,
     (url: string) => openmrsFetch<Person>(url).then((response) => response.data),
   );
-  const today = useSWR<string, Error>(
-    patientUuid ? `${fhirBaseUrl}/Patient?_id=${patientUuid}&_summary=count` : null,
-    (url: string) =>
-      openmrsFetch<{ meta: { lastUpdated: string } }>(url).then((response) =>
-        response.data.meta.lastUpdated.slice(0, 10),
-      ),
-  );
+  const nowUrl = patientUuid ? `${fhirBaseUrl}/Patient?_id=${patientUuid}&_summary=count` : null;
+  const now = useSWR<string, Error>(nowUrl, fetchServerNow);
   return {
     enrolment: enrolments.data ? registryEnrolmentOf(enrolments.data, programUuid) : null,
     program: program.data,
     person: person.data,
-    today: today.data,
-    refreshToday: () => today.mutate(),
-    isLoading: enrolments.isLoading || program.isLoading || person.isLoading || today.isLoading,
-    error: enrolments.error ?? program.error ?? person.error ?? today.error,
+    now: now.data,
+    readNow: () => now.mutate(fetchServerNow(nowUrl!)),
+    isLoading: enrolments.isLoading || program.isLoading || person.isLoading || now.isLoading,
+    error: enrolments.error ?? program.error ?? person.error ?? now.error,
   };
 }
 
 /**
- * A date as the server takes it: the server's today as the present moment, which keeps the time of day the change was
- * made at, and any other day bare, which the server reads as its own midnight.
+ * A date as the server takes it, given the server's present moment: the server's today as that moment, which keeps the
+ * time of day the change was made at and is never the future to the server, and any other day bare, which the server
+ * reads as its own midnight.
  */
-const serverDate = (date: string, today: string) => (date === today ? new Date().toISOString() : date);
+const serverDate = (date: string, now: string) => (date === now.slice(0, 10) ? new Date(now).toISOString() : date);
 
 /**
  * A date sent no earlier than the instant on its day: the server reads a bare day as its midnight, which is before an
  * enrolment or an end made later that day. Days compare as the server writes them, as an instant's offset may differ
  * from the browser's.
  */
-const notBefore = (date: string, instant: string, today: string) => {
-  const sent = serverDate(date, today);
+const notBefore = (date: string, instant: string, now: string) => {
+  const sent = serverDate(date, now);
   if (date !== instant.slice(0, 10)) {
     return sent;
   }
@@ -191,11 +192,11 @@ const notBefore = (date: string, instant: string, today: string) => {
 };
 
 /** Marks the person dead on the date with a coded cause, which core requires of a dead person. */
-export async function markDead(personUuid: string, deathDate: string, causeConcept: string, today: string) {
+export async function markDead(personUuid: string, deathDate: string, causeConcept: string, now: string) {
   await openmrsFetch(`${restBaseUrl}/person/${personUuid}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: { dead: true, deathDate: serverDate(deathDate, today), causeOfDeath: causeConcept },
+    body: { dead: true, deathDate: serverDate(deathDate, now), causeOfDeath: causeConcept },
   });
 }
 
@@ -225,7 +226,7 @@ export async function saveStatusAnswers({
   form,
   location,
   date,
-  today,
+  now,
   answers,
 }: {
   patient: string;
@@ -233,10 +234,10 @@ export async function saveStatusAnswers({
   form: string;
   location: string | null;
   date: string;
-  today: string;
+  now: string;
   answers: Array<StatusAnswer>;
 }) {
-  const obsDatetime = serverDate(date, today);
+  const obsDatetime = serverDate(date, now);
   const obs = answers.map((one) => ({ concept: one.concept, person: patient, value: one.value, obsDatetime }));
   const headers = { 'Content-Type': 'application/json' };
   const latest = await latestEncounterOf(patient, encounterType);
@@ -265,9 +266,9 @@ export async function endEnrolment(
   stateUuid: string,
   date: string,
   dateEnrolled: string,
-  today: string,
+  now: string,
 ) {
-  const end = notBefore(date, dateEnrolled, today);
+  const end = notBefore(date, dateEnrolled, now);
   await openmrsFetch(`${restBaseUrl}/programenrollment/${enrolmentUuid}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -285,17 +286,17 @@ export async function correctEnrolment({
   stateUuid,
   date,
   dateEnrolled,
-  today,
+  now,
 }: {
   enrolmentUuid: string;
   endedStateUuid: string | null;
   stateUuid: string;
   date: string;
   dateEnrolled: string;
-  today: string;
+  now: string;
 }) {
   const headers = { 'Content-Type': 'application/json' };
-  const end = notBefore(date, dateEnrolled, today);
+  const end = notBefore(date, dateEnrolled, now);
   if (endedStateUuid) {
     await openmrsFetch(`${restBaseUrl}/programenrollment/${enrolmentUuid}/state/${endedStateUuid}`, {
       method: 'DELETE',
@@ -323,7 +324,7 @@ export async function reenrol(
   date: string,
   location: string | null,
   dateCompleted: string,
-  today: string,
+  now: string,
 ) {
   await openmrsFetch(`${restBaseUrl}/programenrollment`, {
     method: 'POST',
@@ -331,7 +332,7 @@ export async function reenrol(
     body: {
       patient: patientUuid,
       program: programUuid,
-      dateEnrolled: notBefore(date, dateCompleted, today),
+      dateEnrolled: notBefore(date, dateCompleted, now),
       ...(location ? { location } : {}),
     },
   });

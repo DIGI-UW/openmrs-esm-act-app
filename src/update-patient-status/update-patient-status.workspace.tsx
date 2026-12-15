@@ -68,14 +68,15 @@ export default function UpdatePatientStatusWorkspace({
     enrolment,
     program,
     person,
-    today = '',
-    refreshToday,
+    now: serverNow = '',
+    readNow,
     isLoading,
     error,
   } = usePatientStatus(patientUuid, patientStatus.programUuid);
+  const today = serverNow.slice(0, 10);
   const [stateUuid, setStateUuid] = useState('');
   // The server's today until a date is picked, or a death already recorded gives its own.
-  const [picked, setDate] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const date = picked ?? today;
   const [cause, setCause] = useState('');
   const [details, setDetails] = useState('');
@@ -154,9 +155,9 @@ export default function UpdatePatientStatusWorkspace({
     const death = options.find((one) => one.uuid === uuid)?.death;
     // A death already on the person, or on the ended enrolment, is dated as it was recorded.
     if (death && person?.dead && person.deathDate) {
-      setDate(person.deathDate.slice(0, 10));
+      setPicked(person.deathDate.slice(0, 10));
     } else if (death && ended?.uuid === uuid) {
-      setDate(ended.since.slice(0, 10));
+      setPicked(ended.since.slice(0, 10));
     }
   };
 
@@ -193,12 +194,14 @@ export default function UpdatePatientStatusWorkspace({
       return;
     }
     setSaving(true);
+    // The day shown stays the day saved, through a retry after the server's midnight too.
+    setPicked(date);
     // The enrolment ends first, as ACT Core ends an open one when the person is saved dead; the answers follow, and
     // the death last, so that a death is never on the person without its cause recorded.
     let enrolmentEnded = enrolmentSaved;
     try {
-      // A day picked as the server's today and saved after its midnight is that day, not the present moment.
-      const now = (await refreshToday()) ?? today;
+      // Read again, so that a day shown as today and saved after the server's midnight is sent as that day.
+      const now = await readNow();
       if (enrolmentActive && !enrolmentSaved && mayEditPrograms) {
         await endEnrolment(enrolment!.uuid, chosen.uuid, date, enrolment!.dateEnrolled, now);
         setEnrolmentSaved(true);
@@ -210,7 +213,7 @@ export default function UpdatePatientStatusWorkspace({
           stateUuid: chosen.uuid,
           date,
           dateEnrolled: enrolment!.dateEnrolled,
-          today: now,
+          now,
         });
         setEnrolmentSaved(true);
         enrolmentEnded = true;
@@ -233,7 +236,7 @@ export default function UpdatePatientStatusWorkspace({
           form: patientStatus.form,
           location: sessionLocation?.uuid ?? null,
           date,
-          today: now,
+          now,
           answers: toSave,
         });
         setAnswersSaved(true);
@@ -322,7 +325,7 @@ export default function UpdatePatientStatusWorkspace({
                     minDate={earliest || undefined}
                     maxDate={today}
                     isDisabled={enrolmentSaved || Boolean(chosen?.death && ended?.uuid === chosen.uuid)}
-                    onChange={(value) => answer(setDate)(value ? dayjs(value).format('YYYY-MM-DD') : '')}
+                    onChange={(value) => answer(setPicked)(value ? dayjs(value).format('YYYY-MM-DD') : '')}
                   />
                   {dyingNow && (
                     <>

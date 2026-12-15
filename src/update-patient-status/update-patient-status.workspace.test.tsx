@@ -111,6 +111,9 @@ function serve({
         : Promise.resolve({ data: {} });
     }
     if (String(url).includes('/ws/fhir2/R4/Patient?')) {
+      if (serverNow === null) {
+        return Promise.reject(new Error('FHIR unavailable'));
+      }
       return Promise.resolve({ data: { resourceType: 'Bundle', meta: { lastUpdated: serverNow }, total: 1 } });
     }
     if (String(url).includes('/programenrollment?')) {
@@ -129,8 +132,8 @@ function serve({
   }) as never);
 }
 
-// When the server stamps a FHIR search bundle: its now, in its own zone.
-let serverNow: string;
+// When the server stamps a FHIR search bundle: its now, in its own zone; null when the read fails.
+let serverNow: string | null;
 
 const posts = () =>
   vi
@@ -175,10 +178,10 @@ async function openWorkspace() {
   await screen.findByTestId('current-status');
 }
 const optionNames = () => screen.getAllByRole('option').map((one) => one.textContent);
-// The date as the picker shows it, and the props it was last given, which its mock does not render.
+// The date as the picker's mock shows it.
 const shown = (day: string) => dayjs(day).format('DD/MM/YYYY');
+// The props the picker was last given: its mock renders neither its bounds nor whether it is disabled.
 const datePicker = () => vi.mocked(OpenmrsDatePicker).mock.lastCall![0];
-const bound = (which: 'minDate' | 'maxDate') => dayjs(datePicker()[which] as Date).format('YYYY-MM-DD');
 
 describe('UpdatePatientStatusWorkspace', () => {
   beforeEach(async () => {
@@ -311,8 +314,8 @@ describe('UpdatePatientStatusWorkspace', () => {
 
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     expect(screen.getByLabelText('Date of status change')).toHaveValue(shown('2026-12-14'));
-    expect(bound('minDate')).toBe('2026-12-14');
-    expect(bound('maxDate')).toBe('2026-12-14');
+    expect(datePicker().minDate).toBe('2026-12-14');
+    expect(datePicker().maxDate).toBe('2026-12-14');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0][1].dateCompleted).toBe('2026-12-13T21:30:00.000Z');
@@ -333,13 +336,48 @@ describe('UpdatePatientStatusWorkspace', () => {
     expect(posts()[0][1].dateCompleted).toBe('2026-12-14');
   });
 
+  it("saves nothing when the server's today cannot be read at save", async () => {
+    serve();
+    await openWorkspace();
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
+
+    serverNow = null;
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(showSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'error', title: 'The patient status could not be updated' }),
+      ),
+    );
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("keeps the day it showed through a retry saved after the server's midnight", async () => {
+    vi.setSystemTime(new Date('2026-12-14T20:55:00.000Z'));
+    serve({ failPerson: true, encounters: information, serverNow: '2026-12-14T23:55:00.000+03:00' });
+    await openWorkspace();
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'dead');
+    await userEvent.selectOptions(screen.getByLabelText('Cause of death'), HEART_FAILURE);
+
+    vi.setSystemTime(new Date('2026-12-14T21:05:00.000Z'));
+    serverNow = '2026-12-15T00:05:00.000+03:00';
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posts()).toHaveLength(3));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(posts()).toHaveLength(4));
+    expect(posts()[0][1].dateCompleted).toBe('2026-12-14');
+    expect(posts()[3][1].deathDate).toBe('2026-12-14');
+    expect(screen.getByLabelText('Date of death')).toHaveValue(shown('2026-12-14'));
+  });
+
   it('refuses a date before the enrolment or after today', async () => {
     serve();
     await openWorkspace();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
     const date = screen.getByLabelText('Date of status change');
-    expect(bound('minDate')).toBe('2026-01-10');
-    expect(bound('maxDate')).toBe(today);
+    expect(datePicker().minDate).toBe('2026-01-10');
+    expect(datePicker().maxDate).toBe(today);
 
     fireEvent.change(date, { target: { value: '2025-12-31' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();

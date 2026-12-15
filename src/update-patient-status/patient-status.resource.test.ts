@@ -1,4 +1,3 @@
-import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import {
@@ -206,6 +205,8 @@ describe('statusOptionsOf', () => {
 });
 
 describe('the requests', () => {
+  // The server's present moment, a day after the dates the requests are for.
+  const now = '2026-12-15T10:00:00.000+03:00';
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -219,14 +220,14 @@ describe('the requests', () => {
   const urlOf = (call: number) => vi.mocked(openmrsFetch).mock.calls[call][0];
 
   it('marks a person dead with the date and the coded cause', async () => {
-    await markDead('person', '2020-10-24', 'heart-failure', '2026-12-15');
+    await markDead('person', '2020-10-24', 'heart-failure', now);
 
     expect(urlOf(0)).toBe(`${restBaseUrl}/person/person`);
     expect(bodyOf(0)).toEqual({ dead: true, deathDate: '2020-10-24', causeOfDeath: 'heart-failure' });
   });
 
   it('ends an enrolment on the date in the terminal state', async () => {
-    await endEnrolment('pe', 'ltfu', '2020-10-24', '2020-01-10T00:00:00.000+0000', '2026-12-15');
+    await endEnrolment('pe', 'ltfu', '2020-10-24', '2020-01-10T00:00:00.000+0000', now);
 
     expect(urlOf(0)).toBe(`${restBaseUrl}/programenrollment/pe`);
     expect(bodyOf(0)).toEqual({ dateCompleted: '2020-10-24', states: [{ state: 'ltfu', startDate: '2020-10-24' }] });
@@ -234,8 +235,8 @@ describe('the requests', () => {
 
   it("sends the enrolment's own instant when the date is its day, as a bare day would be before its time", async () => {
     const enrolled = '2026-10-23T11:01:51.000+0000';
-    await endEnrolment('pe', 'ltfu', '2026-10-23', enrolled, '2026-12-15');
-    await endEnrolment('pe', 'ltfu', '2026-10-24', enrolled, '2026-12-15');
+    await endEnrolment('pe', 'ltfu', '2026-10-23', enrolled, now);
+    await endEnrolment('pe', 'ltfu', '2026-10-24', enrolled, now);
 
     expect(bodyOf(0)).toEqual({ dateCompleted: enrolled, states: [{ state: 'ltfu', startDate: enrolled }] });
     expect(bodyOf(1)).toEqual({ dateCompleted: '2026-10-24', states: [{ state: 'ltfu', startDate: '2026-10-24' }] });
@@ -243,41 +244,29 @@ describe('the requests', () => {
 
   it("sends the enrolment's own instant for its day when it was enrolled after the server's midnight but before UTC's", async () => {
     const enrolled = '2026-12-13T01:30:00.000+0300';
-    await endEnrolment('pe', 'ltfu', '2026-12-13', enrolled, '2026-12-15');
+    await endEnrolment('pe', 'ltfu', '2026-12-13', enrolled, now);
 
     expect(bodyOf(0)).toEqual({ dateCompleted: enrolled, states: [{ state: 'ltfu', startDate: enrolled }] });
   });
 
   it('enrols a returning patient again from the instant the last enrolment ended, when the date is its day', async () => {
     const ended = '2026-12-13T14:00:00.000+0300';
-    await reenrol('winnie', registry, '2026-12-13', 'acimi', ended, '2026-12-15');
-    await reenrol('winnie', registry, '2026-12-14', 'acimi', ended, '2026-12-15');
+    await reenrol('winnie', registry, '2026-12-13', 'acimi', ended, now);
+    await reenrol('winnie', registry, '2026-12-14', 'acimi', ended, now);
 
     expect(bodyOf(0)).toEqual({ patient: 'winnie', program: registry, dateEnrolled: ended, location: 'acimi' });
     expect(bodyOf(1)).toEqual({ patient: 'winnie', program: registry, dateEnrolled: '2026-12-14', location: 'acimi' });
   });
 
-  it("sends the browser's today as a bare day when the server's today is later", async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T21:30:00.000Z') });
-    await markDead('person', '2026-12-13', 'Heart failure', '2026-12-14');
-    await markDead('person', '2026-12-14', 'Heart failure', '2026-12-14');
+  it("sends the server's today as the server's present moment, whatever the browser's clock, and the browser's today bare", async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T09:00:00.000Z') });
+    const serverNow = '2026-12-14T00:30:00.000+03:00';
+    await markDead('person', '2026-12-13', 'Heart failure', serverNow);
+    await markDead('person', '2026-12-14', 'Heart failure', serverNow);
+    await endEnrolment('pe', 'ltfu', '2026-12-14', '2020-01-10T00:00:00.000+0000', serverNow);
 
     expect((bodyOf(0) as { deathDate: string }).deathDate).toBe('2026-12-13');
     expect((bodyOf(1) as { deathDate: string }).deathDate).toBe('2026-12-13T21:30:00.000Z');
-  });
-
-  it("sends the server's today as the present moment, with its time of day", async () => {
-    const today = dayjs().format('YYYY-MM-DD');
-    await markDead('person', today, 'Heart failure', today);
-    await endEnrolment('pe', 'ltfu', today, '2020-01-10T00:00:00.000+0000', today);
-
-    const sent = [
-      (bodyOf(0) as { deathDate: string }).deathDate,
-      (bodyOf(1) as { dateCompleted: string }).dateCompleted,
-    ];
-    for (const value of sent) {
-      expect(value).toMatch(/T\d\d:\d\d:\d\d/);
-      expect(Math.abs(new Date(value).getTime() - Date.now())).toBeLessThan(60_000);
-    }
+    expect((bodyOf(2) as { dateCompleted: string }).dateCompleted).toBe('2026-12-13T21:30:00.000Z');
   });
 });
