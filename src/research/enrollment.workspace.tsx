@@ -14,6 +14,7 @@ import {
 import { type Config } from '../config-schema';
 import { RecordLoading } from '../record-loading.component';
 import { restErrorMessage } from '../rest-error-message';
+import { useServerToday } from '../server-now';
 import { type Study } from '../studies/studies.resource';
 import {
   activeStudyUuids,
@@ -60,13 +61,13 @@ function EnrollmentForm({ patientUuid, studies, enrollment, mutate, closeWorkspa
   // Reopening a completed enrolment leaves it with no open status.
   const states = (study?.states ?? []).filter((s) => !enrollment?.dateCompleted || s.terminal);
   const state = states.find((s) => s.uuid === stateUuid);
-  const today = dayjs().endOf('day').toDate();
+  const { today } = useServerToday();
   const errors = {
     study: !study ? t('chooseAStudy', 'Choose a study') : null,
     studyId: !studyId.trim() ? t('enterTheStudyId', 'Enter the Study ID') : null,
     dateEnrolled: !dateEnrolled
       ? t('enterTheEnrollmentDate', 'Enter the enrollment date')
-      : dateEnrolled > today
+      : day(dateEnrolled) > today
         ? t('dateNotInFuture', 'The date cannot be in the future')
         : null,
     state: !state ? t('chooseAStatus', 'Choose a status') : null,
@@ -74,7 +75,7 @@ function EnrollmentForm({ patientUuid, studies, enrollment, mutate, closeWorkspa
       ? null
       : !dateCompleted
         ? t('enterTheCompletionDate', 'Enter the completion date for an Inactive status')
-        : dateCompleted > today
+        : day(dateCompleted) > today
           ? t('dateNotInFuture', 'The date cannot be in the future')
           : dateEnrolled && dayjs(dateCompleted).isBefore(dateEnrolled, 'day')
             ? t('completionNotBeforeEnrollment', 'The completion date cannot be before the enrollment date')

@@ -9,6 +9,7 @@ import { downloadCsv } from '../table-filters/csv';
 import Logs from './logs.component';
 import { activityDetails, activityEntries, downloadEntries, now, readEntries, signInEntries } from './logs.fixture';
 import { pagedResponse } from '../paged-response.test-helper';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 
 vi.mock('../table-filters/csv', () => ({ downloadCsv: vi.fn() }));
 
@@ -1191,6 +1192,21 @@ describe('Logs', () => {
           '/ws/rest/v1/securityauditlogs?username=dataClerk&startDate=14%2F10%2F2026&page=0&size=20',
         ),
       );
+    });
+
+    it("counts the week's failures from seven days before the server's today, asking nothing by the browser's", async () => {
+      const calls = backend();
+      serveServerNow(browserDayBehindServer());
+      await signInWith(BOTH);
+      renderPage();
+      await open();
+
+      await waitFor(() =>
+        expect(lastUrl(calls, 'eventType=LOGIN_FAILURE')).toBe(
+          '/ws/rest/v1/securityauditlogs?eventType=LOGIN_FAILURE&startDate=07%2F12%2F2026&page=0&size=1',
+        ),
+      );
+      expect(calls.filter((call) => call.url.includes('eventType=LOGIN_FAILURE'))).toHaveLength(1);
     });
 
     it("counts the week's failures for the user the table is filtered to, and says so", async () => {

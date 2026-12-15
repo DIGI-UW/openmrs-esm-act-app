@@ -1,11 +1,12 @@
 import React from 'react';
 import { SWRConfig } from 'swr';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { openmrsFetch, showSnackbar, Workspace2 } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import EnrollmentWorkspace from './enrollment.workspace';
+import { browserDayBehindServer } from '../server-now.test-helper';
 import { arcEnrollment, backendAnswers, closedState, studyIdType } from './research.test-helper';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
@@ -299,6 +300,46 @@ describe('Enrollment workspace', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByText('The date cannot be in the future')).toBeInTheDocument();
+  });
+
+  describe("on the server's today, with the browser on another day", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const enrolOn = async (day: string) => {
+      renderWorkspace();
+      await screen.findByRole('option', { name: 'Miller' });
+      await userEvent.selectOptions(screen.getByLabelText('Study'), 'Miller');
+      await userEvent.type(screen.getByLabelText('Study ID'), 'M-7');
+      fireEvent.change(screen.getByLabelText('Enrollment date'), { target: { value: day } });
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    };
+
+    it("saves an enrollment on the server's today while the browser is still on the day before", async () => {
+      const posts = backendAnswers({ serverNow: browserDayBehindServer() });
+
+      await enrolOn('2026-12-14');
+
+      await waitFor(() =>
+        expect(posts).toContainEqual(
+          expect.objectContaining({ body: expect.objectContaining({ dateEnrolled: '2026-12-14' }) }),
+        ),
+      );
+      expect(screen.queryByText('The date cannot be in the future')).not.toBeInTheDocument();
+    });
+
+    it("refuses the browser's today while the server is still on the day before", async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // 01:30Z is 14 Dec in a UTC browser and 22:30 on 13 Dec at a clinic three hours behind UTC.
+      vi.setSystemTime(new Date('2026-12-14T01:30:00.000Z'));
+      const posts = backendAnswers({ serverNow: '2026-12-13T22:30:00.000-03:00' });
+
+      await enrolOn('2026-12-14');
+
+      expect(await screen.findByText('The date cannot be in the future')).toBeInTheDocument();
+      expect(posts).toHaveLength(0);
+    });
   });
 
   it('closes the workspace, keeping the unsaved check off, once the participation is saved', async () => {

@@ -1,9 +1,11 @@
 import React from 'react';
+import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { signInWith } from '../access/sign-in.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import { registryRows } from './registry.fixture';
 import Registry from './registry.component';
 
@@ -90,6 +92,26 @@ describe('Registry details, markers, sorting and search', () => {
       'data-overdue',
       'true',
     );
+  });
+
+  it("marks overdue, by the server's today, a consultation and a procedure the browser has due today", async () => {
+    serveServerNow(browserDayBehindServer());
+    reports(
+      [{ ...registryRows[0], next_consultation_date: '2026-12-13' }],
+      [{ patient_uuid: 'patient-1', procedure_name: 'CT scan', urgency_concept: elective, date_added: '2026-06-16' }],
+    );
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <Registry />
+      </SWRConfig>,
+    );
+
+    await userEvent.click(within(rowOf('Patient 1')).getByRole('button', { name: 'Details' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('registry-next-consultation')).toHaveAttribute('data-overdue', 'true'),
+    );
+    expect(screen.getByTestId('registry-interventions')).toHaveTextContent(/^CT scan: 1 days overdue$/);
   });
 
   it('says None for what a patient has not got, and colours nothing overdue', async () => {

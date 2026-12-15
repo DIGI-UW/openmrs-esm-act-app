@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getDefaultsFromConfigSchema, openmrsFetch, useConfig, useSession } from '@openmrs/esm-framework';
 import { type Config, configSchema } from '../config-schema';
+import { requestsBesideServerToday } from '../server-now.test-helper';
 import { openFormInChart } from '../visits/open-form-in-chart';
 import { readBarcodeOnCanvas } from './barcode';
 import ScanPatientCard from './scan-patient-card.component';
@@ -64,7 +65,7 @@ describe('ScanPatientCard', () => {
         { patientUuid: 'grace', formUuid: config.prophylaxisCard.bpgForm, location: 'clinic' },
       ]),
     );
-    expect(vi.mocked(openmrsFetch).mock.calls[0][0]).toContain('/patient?identifier=rhd00008&');
+    expect(requestsBesideServerToday()[0][0]).toContain('/patient?identifier=rhd00008&');
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
       video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
     });
@@ -105,7 +106,7 @@ describe('ScanPatientCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open BPG form' }));
 
     await waitFor(() => expect(openedBpgFor()).toEqual([expect.objectContaining({ patientUuid: 'grace' })]));
-    expect(vi.mocked(openmrsFetch).mock.calls[0][0]).toContain('/patient?identifier=RHD00008&');
+    expect(requestsBesideServerToday()[0][0]).toContain('/patient?identifier=RHD00008&');
   });
 
   it('opens the BPG form on Enter, as a handheld barcode scanner types the ACT ID and then Enter', async () => {

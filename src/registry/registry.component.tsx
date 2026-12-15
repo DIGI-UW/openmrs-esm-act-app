@@ -30,6 +30,7 @@ import { type Config } from '../config-schema';
 import { patientChartUrl } from '../patient-chart-url';
 import { flagPriority, isListedFlag } from '../rhd-flags/rhd-flag-lists.resource';
 import { type ReportRow } from '../reports/report-dataset.resource';
+import { useServerToday } from '../server-now';
 import { diagnosis } from '../reports/diagnosis';
 import { parseReportDate } from '../reports/report-date';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
@@ -118,6 +119,7 @@ function RegistryTable() {
       return next;
     });
   const bpgStatusLabel = useBpgStatusLabel();
+  const { today } = useServerToday();
   const filterSelect = (key: Exclude<keyof typeof registryFilterColumns, 'bpg'>, label: string) => (
     <FilterSelect
       id={`registry-${key}`}
@@ -131,7 +133,11 @@ function RegistryTable() {
   const flagsOf = (row: ReportRow) =>
     rowFlags(row)
       .filter((flagName) => isListedFlag(flagLists, flagName))
-      .map((flagName) => ({ flagName, priority: flagPriority(flagLists, flagName), days: rowFlagDays(row, flagName) }));
+      .map((flagName) => ({
+        flagName,
+        priority: flagPriority(flagLists, flagName),
+        days: rowFlagDays(row, flagName, today),
+      }));
   const flagOptions = [...new Set(rows.flatMap((row) => flagsOf(row).map((list) => list.flagName)))].sort();
   const text = (column: string) => (row: ReportRow) => String(row[column] ?? '');
   // The CSV keeps each report field in its own column.

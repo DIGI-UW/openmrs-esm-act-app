@@ -64,13 +64,13 @@ export function ProphylaxisPill({
   );
 }
 
-/** The next cardiology review; none without a review date. */
-export function CardiologyPill({ nextDue }: { nextDue: string | null }) {
+/** The next cardiology review, by the server's today; none without a review date. */
+export function CardiologyPill({ nextDue, today }: { nextDue: string | null; today: string }) {
   const { t } = useTranslation();
   if (!nextDue) {
     return null;
   }
-  const days = daysUntil(nextDue);
+  const days = daysUntil(nextDue, today);
   const tone = dueTone(days);
   const label =
     tone === 'red'
@@ -111,14 +111,17 @@ export function InrValuePill({ inr, target }: { inr: number; target: string }) {
   );
 }
 
-/** INR, for a patient on warfarin, when the next INR is due within 48 hours or overdue; none further ahead. */
-export function InrPill({ nextInr }: { nextInr: Date | null }) {
+/**
+ * INR, for a patient on warfarin, when the next INR is due within 48 hours of the server's today or overdue; none
+ * further ahead.
+ */
+export function InrPill({ nextInr, today }: { nextInr: Date | null; today: string }) {
   const { t } = useTranslation();
   if (!nextInr) {
     return null;
   }
   const due = dayjs(nextInr).format('YYYY-MM-DD');
-  const days = daysUntil(due);
+  const days = daysUntil(due, today);
   const tone = dueTone(days);
   if (tone === 'green') {
     return null;

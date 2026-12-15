@@ -7,6 +7,7 @@ import { getDefaultsFromConfigSchema, openmrsFetch, useConfig, useSession } from
 import { type Config, configSchema } from '../config-schema';
 import { signInWith } from '../access/sign-in.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { requestsBesideServerToday } from '../server-now.test-helper';
 import { registryRows } from './registry.fixture';
 import Registry from './registry.component';
 
@@ -56,7 +57,7 @@ describe('Registry defaults', () => {
     expect(screen.getByLabelText('Status')).toHaveValue('Active');
     // The fixture's 15 Gulu RRH patients include Patient 4, its one Completed enrolment.
     expect(matching()).toBe(14);
-    expect(vi.mocked(openmrsFetch).mock.calls[0][0]).toContain('/location/session-location');
+    expect(requestsBesideServerToday()[0][0]).toContain('/location/session-location');
   });
 
   it("opens on the active patients of the session's primary care clinic", async () => {

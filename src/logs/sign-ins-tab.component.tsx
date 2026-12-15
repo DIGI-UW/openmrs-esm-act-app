@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Tag } from '@carbon/react';
 import { ConfigurableLink, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
+import { useServerToday } from '../server-now';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
 import { LogFilterBar, type LogFilters, setFilters, sharedQuery, useLogPaging } from './log-filters.component';
 import { DetailLine, LogActionCell, LogTable, LogUserCell, type TagType } from './log-table.component';
@@ -61,11 +62,13 @@ export function SignInsTab({
   const query = useMemo(() => sharedQuery(filters), [filters]);
   const [paging, setPaging] = useLogPaging(JSON.stringify(query));
   const { page, error, isLoading } = useSignIns(query, paging);
-  const weekAgo = useMemo(() => dayjs().subtract(7, 'day').format('YYYY-MM-DD'), []);
+  const { today, isLoading: todayLoading } = useServerToday();
+  const weekAgo = dayjs(today).subtract(7, 'day').format('YYYY-MM-DD');
   // Counted for the user the table is filtered to, when it is, so the line reads as the table does.
   const failures = useSignIns(
     { username: query.username, eventType: 'LOGIN_FAILURE', startDate: weekAgo },
     { startIndex: 0, limit: 1 },
+    !todayLoading,
   );
 
   const rows = (page?.results ?? []).map((entry) => ({

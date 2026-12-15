@@ -43,9 +43,9 @@ export const column = (setting: Setting, metric: Metric) => `${setting}_${metric
 /** How many months back the Screening counts page and the Dashboard's Screening counts tab go. */
 export const screeningMonthsOffered = 36;
 
-/** This month and the ones before it, newest first, as YYYY-MM. */
-export const recentMonths = (count: number) =>
-  Array.from({ length: count }, (_, back) => dayjs().subtract(back, 'month').format('YYYY-MM'));
+/** The server's month, of its today as YYYY-MM-DD, and the ones before it, newest first, as YYYY-MM. */
+export const recentMonths = (count: number, today: string) =>
+  Array.from({ length: count }, (_, back) => dayjs(today).subtract(back, 'month').format('YYYY-MM'));
 
 /** A `YYYY-MM` month as the framework names it, with its year unless `year` is false. */
 export const monthName = (month: string, { year = true } = {}) =>

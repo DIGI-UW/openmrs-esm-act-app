@@ -1,4 +1,5 @@
 import React from 'react';
+import { SWRConfig } from 'swr';
 import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -20,6 +21,7 @@ import { type Config, configSchema } from '../config-schema';
 import { useDueList } from '../due-for-prophylaxis/due-for-prophylaxis.resource';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { useRhdFlagList } from '../rhd-flags/rhd-flag-lists.resource';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import { downloadCsv } from '../table-filters/csv';
 import ConfirmatoryEchoWorklist from './confirmatory-echo-worklist.component';
 import DueForProphylaxisWorklist from './due-for-prophylaxis-worklist.component';
@@ -395,6 +397,29 @@ describe('A worklist table', () => {
 });
 
 describe('Cardiology follow-up worklist', () => {
+  it("says a patient whose review fell on the browser's today is overdue once the server's today is past it", async () => {
+    await signInWith(
+      [worklistsPrivilege],
+      flagWorklists['act-worklist-cardiology-follow-up'] as unknown as Partial<Config>,
+    );
+    const flag = 'RHD cardiology follow-up due';
+    vi.mocked(useRhdFlagList).mockReturnValue({ list: { cohortUuid: 'cohort' }, isLoading: false, error: undefined });
+    serveServerNow(browserDayBehindServer());
+    reports({ registry: [{ ...registryRow(1, flag), next_consultation_date: '2026-12-13' }] });
+
+    try {
+      render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <FlagWorklist {...list} />
+        </SWRConfig>,
+      );
+
+      await waitFor(() => expect(tableRows()[0][4]).toMatch(/^Overdue · was due \S/));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says each patient is overdue since, or due by, their next review date, a patient due today not yet overdue', async () => {
     await signInWith(
       [worklistsPrivilege],

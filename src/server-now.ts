@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import useSWR from 'swr';
 import { fhirBaseUrl, openmrsFetch } from '@openmrs/esm-framework';
 
@@ -18,4 +19,15 @@ export function useServerNow(patientUuid: string | null) {
     isLoading,
     error,
   };
+}
+
+/**
+ * The server's present moment and its today, YYYY-MM-DD, for a page with or without a patient: read with a count of
+ * the locations, which every signed-in user may read. The browser's own while the server's is read, so a request
+ * dated by it waits for `isLoading` to clear, and if it cannot be read.
+ */
+export function useServerToday() {
+  const { data, isLoading } = useSWR<string, Error>(`${fhirBaseUrl}/Location?_summary=count`, fetchServerNow);
+  const now = data ?? dayjs().format();
+  return { now, today: now.slice(0, 10), isLoading };
 }

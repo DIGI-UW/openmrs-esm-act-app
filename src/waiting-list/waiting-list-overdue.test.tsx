@@ -1,11 +1,13 @@
 import React from 'react';
+import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { getDefaultsFromConfigSchema } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import { columnHeaders } from '../column-headers.test-helper';
 import { type Config, configSchema } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import { waitingListRows } from './waiting-list.fixture';
 import WaitingList from './waiting-list.component';
 
@@ -107,6 +109,25 @@ describe('Procedural waiting list days pending and overdue rows', () => {
       { id: 'past', days: String(deadline + 1), overdue: true },
       { id: 'on', days: String(deadline), overdue: false },
     ]);
+  });
+
+  it("counts days pending to the server's today, turning red a recommendation the browser still has on its deadline", async () => {
+    serveServerNow(browserDayBehindServer());
+    vi.mocked(useReportDataset).mockReturnValue({
+      columns: [],
+      rows: [{ ...waitingListRows[0], rhd_id: 'past', urgency_concept: emergent, date_added: '2026-12-12' }],
+      isLoading: false,
+      error: undefined,
+      mutate: vi.fn(),
+    });
+
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <WaitingList />
+      </SWRConfig>,
+    );
+
+    await waitFor(() => expect(shown()).toEqual([{ id: 'past', days: '2', overdue: true }]));
   });
 
   it("shows each urgency by its band's label rather than the answer's name", () => {

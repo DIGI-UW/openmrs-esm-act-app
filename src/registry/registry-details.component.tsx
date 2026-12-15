@@ -1,18 +1,19 @@
 import React, { useMemo } from 'react';
+import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { formatDate, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useReportDataset, type ReportRow } from '../reports/report-dataset.resource';
 import { parseReportDate } from '../reports/report-date';
+import { useServerToday } from '../server-now';
 import { rankWaitingRows } from '../waiting-list/urgency';
 import styles from './registry.scss';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function daysFromToday(date: Date) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((date.getTime() - today.getTime()) / DAY_MS);
+/** Days from the server's today to a date, negative once it has passed. */
+function daysFromToday(date: Date, today: string) {
+  return Math.round((date.getTime() - dayjs(today).toDate().getTime()) / DAY_MS);
 }
 
 const shortDate = (date: Date) => formatDate(date, { time: false, noToday: true });
@@ -22,13 +23,15 @@ export function RegistryDetails({ row }: { row: ReportRow }) {
   const { t } = useTranslation();
   const { waitingList, urgencyBands } = useConfig<Config>();
   const { rows: waitingRows } = useReportDataset(waitingList.report);
+  const { today } = useServerToday();
   const interventions = useMemo(
     () =>
       rankWaitingRows(
         waitingRows.filter((waiting) => waiting.patient_uuid === row.patient_uuid),
         urgencyBands,
+        today,
       ),
-    [waitingRows, urgencyBands, row.patient_uuid],
+    [waitingRows, urgencyBands, row.patient_uuid, today],
   );
   const none = t('none', 'None');
   const nextConsultation = parseReportDate(row.next_consultation_date);
@@ -46,7 +49,7 @@ export function RegistryDetails({ row }: { row: ReportRow }) {
       id: 'next-consultation',
       label: t('nextConsultation', 'Next consultation'),
       value: nextConsultation ? shortDate(nextConsultation) : none,
-      overdue: nextConsultation != null && daysFromToday(nextConsultation) < 0,
+      overdue: nextConsultation != null && daysFromToday(nextConsultation, today) < 0,
     },
     {
       id: 'last-injection',
@@ -54,7 +57,7 @@ export function RegistryDetails({ row }: { row: ReportRow }) {
       value: lastInjection
         ? t('dateDaysAgo', '{{date}} ({{days}} days ago)', {
             date: shortDate(lastInjection),
-            days: -daysFromToday(lastInjection),
+            days: -daysFromToday(lastInjection, today),
           })
         : none,
     },
@@ -62,7 +65,7 @@ export function RegistryDetails({ row }: { row: ReportRow }) {
       id: 'injection-due',
       label: t('injectionDue', 'Injection due'),
       value: nextInjection ? shortDate(nextInjection) : none,
-      overdue: nextInjection != null && daysFromToday(nextInjection) < 0,
+      overdue: nextInjection != null && daysFromToday(nextInjection, today) < 0,
     },
   ];
 

@@ -5,6 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatDatetime, openmrsFetch, showSnackbar } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
+import { requestsBesideServerToday } from '../server-now.test-helper';
 import RefreshFlags from './refresh-flags.component';
 import { type RefreshStatus } from './refresh-flags.resource';
 
@@ -48,7 +49,7 @@ describe('Flags and adherence', () => {
       expect(screen.getByRole('button', { name: 'Refresh now' })).toBeEnabled();
       expect(screen.queryByText('A refresh is already running')).not.toBeInTheDocument();
       await vi.advanceTimersByTimeAsync(5000);
-      expect(mockOpenmrsFetch).toHaveBeenCalledTimes(1);
+      expect(requestsBesideServerToday()).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
@@ -167,7 +168,7 @@ describe('Flags and adherence', () => {
       renderPage();
       await screen.findByText(`Last refreshed ${formatDatetime(new Date(earlier))}`);
       await vi.advanceTimersByTimeAsync(5000);
-      expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2);
+      expect(requestsBesideServerToday()).toHaveLength(2);
 
       backendAnswers({ lastRefreshed: now, running: false }, vi.fn());
       await vi.advanceTimersByTimeAsync(5000);
@@ -176,7 +177,7 @@ describe('Flags and adherence', () => {
       expect(screen.queryByText('A refresh is already running')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Refresh now' })).toBeEnabled();
       await vi.advanceTimersByTimeAsync(5000);
-      expect(mockOpenmrsFetch).toHaveBeenCalledTimes(3);
+      expect(requestsBesideServerToday()).toHaveLength(3);
     } finally {
       vi.useRealTimers();
     }

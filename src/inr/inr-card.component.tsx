@@ -15,6 +15,7 @@ import { EditButton } from '../cardiac-tests/cardiac-tests.component';
 import { useChartPagePath } from '../chart-page-path';
 import { patientChartUrl } from '../patient-chart-url';
 import { daysUntil } from '../patient-status/due-tone';
+import { useServerToday } from '../server-now';
 import InrChart, { inrTone } from './inr-chart.component';
 import { useRecordInr } from './inr-reviews.component';
 import { standardTarget, targetRange, useInrReviews, type InrReview } from './inr.resource';
@@ -43,6 +44,7 @@ function useResultWord() {
 export default function InrCard({ patientUuid }: { patientUuid: string }) {
   const { t } = useTranslation();
   const { reviews, onWarfarin, dose, nextInr, indication, isLoading } = useInrReviews(patientUuid);
+  const { today } = useServerToday();
   const pagePath = useChartPagePath('act-inr-reviews-dashboard-link');
   const record = useRecordInr(patientUuid);
   const resultWord = useResultWord();
@@ -58,7 +60,7 @@ export default function InrCard({ patientUuid }: { patientUuid: string }) {
       id: 'next',
       label: t('nextInrDue', 'Next INR due'),
       value: nextInr ? day(nextInr) : '--',
-      overdue: Boolean(nextInr) && daysUntil(dayjs(nextInr).format('YYYY-MM-DD')) < 0,
+      overdue: Boolean(nextInr) && daysUntil(dayjs(nextInr).format('YYYY-MM-DD'), today) < 0,
     },
     { id: 'dose', label: t('warfarinDose', 'Warfarin dose'), value: dose || '--' },
   ];

@@ -10,6 +10,7 @@ import { signInWith } from '../access/sign-in.test-helper';
 import { type Config, configSchema } from '../config-schema';
 import { type ChartEncounter } from '../consultations/consultations.resource';
 import ProceduralRecommendationsCard from './procedural-recommendations-card.component';
+import { browserDayBehindServer, readsServerToday, serverNowBundle } from '../server-now.test-helper';
 
 const open = vi.fn();
 vi.mock('../visits/open-form-in-visit', () => ({ useOpenFormInVisit: () => ({ open, isOpening: false }) }));
@@ -61,8 +62,11 @@ const procedure = (day: string, done: { uuid: string; display: string }) =>
     obs: [obs(p.date, `${day}T00:00:00.000+0300`), obs(p.surgeryType, null, [obs(p.surgeryType, done)])],
   }) as ChartEncounter;
 
-function serve(consultations: Array<ChartEncounter>, procedures: Array<ChartEncounter> = []) {
+function serve(consultations: Array<ChartEncounter>, procedures: Array<ChartEncounter> = [], serverNow?: string) {
   vi.mocked(openmrsFetch).mockImplementation((async (url: string) => {
+    if (serverNow && readsServerToday(url)) {
+      return serverNowBundle(serverNow);
+    }
     const results = url.includes(`encounterType=${config.consultations.encounterType}`)
       ? consultations
       : url.includes(`encounterType=${config.procedures.encounterType}`)
@@ -125,6 +129,16 @@ describe('ProceduralRecommendationsCard', () => {
     expect(balloon).toHaveTextContent('Overdue');
     expect(rowOf('Aortic valve')).toHaveTextContent(`Done ${shown(ago(5))}`);
     expect(screen.getByText(/done once Procedures and Outcomes records the same procedure/)).toBeInTheDocument();
+  });
+
+  it("marks a recommendation overdue once its due day has passed on the server's today, with the browser still on its due day", async () => {
+    const serverNow = browserDayBehindServer();
+    // 180 days from 16 Jun is 13 Dec.
+    serve([consultation('2026-06-16', [recommends(SURGERY, MITRAL_VALVE, ELECTIVE)])], [], serverNow);
+
+    renderCard();
+
+    await waitFor(() => expect(rowOf('Mitral valve')).toHaveTextContent('Overdue'));
   });
 
   it('opens Procedures and Outcomes from Record procedure', async () => {

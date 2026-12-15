@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDate, parseDate, showSnackbar } from '@openmrs/esm-framework';
 import { type ProphylaxisSummary, useProphylaxisSummary } from '../prophylaxis/prophylaxis.resource';
+import { useServerToday } from '../server-now';
 import { useNextCardiologyVisit } from './cardiology.resource';
 import { pillsClassName } from './status-pill.component';
 import { CardiologyPill, ProphylaxisPill } from './status-pills.component';
@@ -43,6 +44,7 @@ export default function PatientStatusFlags({ patientUuid, patient }: PatientStat
   const deceased = Boolean(patient?.deceasedBoolean || patient?.deceasedDateTime);
   const { summary } = useProphylaxisSummary(deceased ? null : patientUuid);
   const { nextDue } = useNextCardiologyVisit(deceased ? null : patientUuid);
+  const { today } = useServerToday();
   useNextDueSnackbar(summary);
 
   if (deceased) {
@@ -51,7 +53,7 @@ export default function PatientStatusFlags({ patientUuid, patient }: PatientStat
   return (
     <span className={pillsClassName}>
       <ProphylaxisPill summary={summary} />
-      <CardiologyPill nextDue={nextDue} />
+      <CardiologyPill nextDue={nextDue} today={today} />
     </span>
   );
 }

@@ -1,10 +1,11 @@
 import React from 'react';
 import dayjs from 'dayjs';
 import { SWRConfig } from 'swr';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatDate, launchWorkspace2, useSession } from '@openmrs/esm-framework';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import { restoresOpenWorkspace } from '../workspace-props.test-helper';
 import Users from './users.component';
 import { backend, IA, SA, SD, signInAs, user, users, CC, CL, DC } from './users.test-helper';
@@ -22,6 +23,31 @@ const rowOf = async (name: string) =>
 
 describe('Users', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
+
+  it("counts the last 30 days from the start of the server's day, in the server's zone", async () => {
+    const signedInAt = (given: string, at: string) => {
+      const one = user(given.toLowerCase(), given, [CL], 'acimi');
+      return { ...one, userProperties: { ...one.userProperties, lastLoginTimestamp: String(Date.parse(at)) } };
+    };
+    backend(undefined, {
+      list: [
+        // 13:00 on 13 Nov at the clinic, the day before the server's 30 days start, though the browser's 13 Nov.
+        signedInAt('Anna', '2026-11-13T10:00:00.000Z'),
+        // 01:00 on 14 Nov at the clinic, the first of the server's 30 days.
+        signedInAt('Bea', '2026-11-13T22:00:00.000Z'),
+      ],
+    });
+    serveServerNow(browserDayBehindServer());
+    await signInAs(IA, ['Task: act.allClinics']);
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId('act-users-figure').map((figure) => figure.textContent)).toContain(
+        'Signed in, last 30 days1',
+      ),
+    );
+  });
 
   it('lists the enabled users with their roles, clinics, last sign-in and status, and the disabled ones on request', async () => {
     backend();

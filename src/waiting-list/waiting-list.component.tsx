@@ -26,6 +26,7 @@ import { useOpenFormBesideList } from '../open-form-beside-list';
 import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { type Config } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { useServerToday } from '../server-now';
 import { parseReportDate } from '../reports/report-date';
 import { useSessionClinicKind } from '../session-clinic';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
@@ -78,9 +79,10 @@ export function WaitingListTable() {
   const bandOf = (urgency: string) => urgencyBands.findIndex((band) => band.label === urgency) + 1 || 99;
   const [filters, setFilters, filtersPending] = useWaitingListFilters();
   const clinicKind = useSessionClinicKind();
+  const { today } = useServerToday();
   const ranked = useMemo(
-    () => rankWaitingRows(filterWaitingList(rows, filters), urgencyBands),
-    [rows, filters, urgencyBands],
+    () => rankWaitingRows(filterWaitingList(rows, filters), urgencyBands, today),
+    [rows, filters, urgencyBands, today],
   );
   const [sort, setSort] = useState<ColumnSort | null>(null);
   const sorted = useMemo(() => sortItems(ranked, sort, (waiting, key) => sortValues[key](waiting)), [ranked, sort]);

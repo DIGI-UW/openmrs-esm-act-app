@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { type Config } from '../config-schema';
 import { type ReportRow } from '../reports/report-dataset.resource';
 import { parseReportDate } from '../reports/report-date';
@@ -12,14 +13,13 @@ export interface WaitingRow {
   overdue: boolean;
 }
 
-/** Days from the date a recommendation was added to today, counted in whole calendar days. */
-function daysSince(value: unknown, today: Date) {
+/** Days from the date a recommendation was added to the server's today, counted in whole calendar days. */
+function daysSince(value: unknown, today: string) {
   const added = parseReportDate(value);
   if (!added) {
     return null;
   }
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  return Math.round((start.getTime() - added.getTime()) / DAY_MS);
+  return Math.round((dayjs(today).toDate().getTime() - added.getTime()) / DAY_MS);
 }
 
 /** The rows with each urgency named by its band's `name`, else its `label`, else the report's name. */
@@ -31,8 +31,11 @@ export function labelUrgencies(rows: Array<ReportRow>, bands: Config['urgencyBan
   });
 }
 
-/** Each row with its days pending and whether it is past its urgency band's deadline, overdue first, then by band. */
-export function rankWaitingRows(rows: Array<ReportRow>, bands: Config['urgencyBands'], today = new Date()) {
+/**
+ * Each row with its days pending to the server's today and whether it is past its urgency band's deadline, overdue
+ * first, then by band.
+ */
+export function rankWaitingRows(rows: Array<ReportRow>, bands: Config['urgencyBands'], today: string) {
   return rows
     .map((row): WaitingRow => {
       const daysPending = daysSince(row.date_added, today);

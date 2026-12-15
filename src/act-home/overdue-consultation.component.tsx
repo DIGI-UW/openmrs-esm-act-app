@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -18,6 +19,7 @@ import { patientChartUrl } from '../patient-chart-url';
 import { bothClinics, onRegistryNow, useRegistryReport, useSessionClinicReport } from '../registry/registry.resource';
 import { type ReportRow } from '../reports/report-dataset.resource';
 import { parseReportDate } from '../reports/report-date';
+import { useServerToday } from '../server-now';
 import { TableEmptyState } from '../table-filters/empty-state.component';
 import { usePagedRows } from '../table-filters/paged-rows';
 import { ActHomeCard } from './act-home-card.component';
@@ -35,9 +37,9 @@ interface Overdue {
   days: number;
 }
 
-/** The registry's patients whose next cardiology review date has passed, longest overdue first. */
-export function overdueConsultations(rows: Array<ReportRow>, now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+/** The registry's patients whose next cardiology review date is before the server's today, longest overdue first. */
+export function overdueConsultations(rows: Array<ReportRow>, serverToday: string) {
+  const today = dayjs(serverToday).toDate();
   return rows
     .map((row) => ({ row, wasDue: parseReportDate(row.next_consultation_date) }))
     .filter((entry): entry is { row: ReportRow; wasDue: Date } => !!entry.wasDue && entry.wasDue < today)
@@ -60,7 +62,8 @@ export default function OverdueConsultation() {
   const desktop = isDesktop(useLayoutType());
   const { rows, isLoading, error } = useSessionClinicReport(useRegistryReport(), bothClinics);
   // A completed enrolment or a death keeps its last review date, which is no longer anyone's to act on.
-  const overdue = useMemo(() => overdueConsultations(rows.filter(onRegistryNow)), [rows]);
+  const { today } = useServerToday();
+  const overdue = useMemo(() => overdueConsultations(rows.filter(onRegistryNow), today), [rows, today]);
   const { results, paginationProps } = usePagedRows(overdue, noFilters);
   const headers = [
     t('patient', 'Patient'),

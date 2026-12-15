@@ -2,6 +2,7 @@ import React from 'react';
 import dayjs from 'dayjs';
 import { pillsClassName } from '../patient-status/status-pill.component';
 import { InrPill, InrValuePill } from '../patient-status/status-pills.component';
+import { useServerToday } from '../server-now';
 import { useInrReviews } from './inr.resource';
 
 /**
@@ -11,6 +12,7 @@ import { useInrReviews } from './inr.resource';
 export default function InrStatusFlag({ patientUuid, patient }: { patientUuid: string; patient?: fhir.Patient }) {
   const deceased = Boolean(patient?.deceasedBoolean || patient?.deceasedDateTime);
   const { onWarfarin, nextInr, reviews } = useInrReviews(deceased ? null : patientUuid);
+  const { today } = useServerToday();
   const latest = reviews.find((review) => review.inr !== null);
   const recent = latest && dayjs(latest.date).isAfter(dayjs().subtract(3, 'month'));
   if (deceased || !onWarfarin) {
@@ -18,7 +20,7 @@ export default function InrStatusFlag({ patientUuid, patient }: { patientUuid: s
   }
   return (
     <span className={pillsClassName}>
-      <InrPill nextInr={nextInr} />
+      <InrPill nextInr={nextInr} today={today} />
       {recent && <InrValuePill inr={latest.inr} target={latest.target} />}
     </span>
   );

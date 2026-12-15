@@ -1,8 +1,15 @@
 import React from 'react';
+import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { type ScopedMutator, SWRConfig, useSWRConfig } from 'swr';
 import { openmrsFetch, restBaseUrl, showSnackbar } from '@openmrs/esm-framework';
+import {
+  browserDayBehindServer,
+  readsServerToday,
+  requestsBesideServerToday,
+  serverNowBundle,
+} from '../server-now.test-helper';
 import PatientStatusFlags from './patient-status-flags.component';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
@@ -23,11 +30,13 @@ function summary(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function respondWith(prophylaxis: Record<string, unknown>, cardiology: string | null = null) {
+function respondWith(prophylaxis: Record<string, unknown>, cardiology: string | null = null, serverNow?: string) {
   mockOpenmrsFetch.mockImplementation((url: string) =>
-    Promise.resolve({
-      data: url.includes('/actcore/cardiology') ? { nextDue: cardiology } : summary(prophylaxis),
-    } as never),
+    Promise.resolve(
+      (readsServerToday(url)
+        ? serverNowBundle(serverNow ?? dayjs().format())
+        : { data: url.includes('/actcore/cardiology') ? { nextDue: cardiology } : summary(prophylaxis) }) as never,
+    ),
   );
 }
 
@@ -51,7 +60,7 @@ function renderFlags(patient?: fhir.Patient) {
 }
 
 async function settled() {
-  await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(requestsBesideServerToday()).toHaveLength(2));
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
@@ -116,6 +125,15 @@ describe('PatientStatusFlags', () => {
     const pill = await screen.findByTestId('cardiology-status');
     expect(pill).toHaveTextContent(label);
     expect(pill).toHaveAttribute('data-tone', tone);
+  });
+
+  it("colours a cardiology visit overdue once its day has passed on the server's today, with the browser still on it", async () => {
+    respondWith({}, '2026-12-13', browserDayBehindServer());
+
+    renderFlags();
+
+    await waitFor(() => expect(screen.getByTestId('cardiology-status')).toHaveTextContent('Cardiology visit overdue'));
+    expect(screen.getByTestId('cardiology-status')).toHaveAttribute('data-tone', 'red');
   });
 
   it.each(['2026-10-01', '2026-11-03'])(
@@ -218,12 +236,12 @@ describe('PatientStatusFlags', () => {
     mockOpenmrsFetch.mockRejectedValue(new Error('Privilege required: Get Observations'));
 
     renderFlags();
-    await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(requestsBesideServerToday()).toHaveLength(2));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(screen.queryByTestId('prophylaxis-status')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cardiology-status')).not.toBeInTheDocument();
-    expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2);
+    expect(requestsBesideServerToday()).toHaveLength(2);
   });
 
   it.each([{ deceasedBoolean: true }, { deceasedDateTime: '2026-09-01' }])(
@@ -235,7 +253,7 @@ describe('PatientStatusFlags', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(container).toBeEmptyDOMElement();
-      expect(mockOpenmrsFetch).not.toHaveBeenCalled();
+      expect(requestsBesideServerToday()).toHaveLength(0);
     },
   );
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import dayjs from 'dayjs';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -12,6 +13,7 @@ import {
 } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import { type Config, configSchema } from '../config-schema';
+import { browserDayBehindServer, readsServerToday, serverNowBundle } from '../server-now.test-helper';
 import CliniciansOnlyNote from '../chart-note/clinicians-only-note.component';
 import ClinicsBanner from '../contact/clinics-banner.component';
 import InrCard from '../inr/inr-card.component';
@@ -103,14 +105,21 @@ function serve({
   updates = [] as Array<ChartEncounter>,
   patientInformation = [] as Array<ChartEncounter>,
   mayEnter = true,
+  cardiologyDue = '2026-01-10',
+  serverNow,
 }: {
   consultations?: Array<ChartEncounter>;
   inr?: Array<ChartEncounter>;
   updates?: Array<ChartEncounter>;
   patientInformation?: Array<ChartEncounter>;
   mayEnter?: boolean;
+  cardiologyDue?: string;
+  serverNow?: string;
 } = {}) {
   vi.mocked(openmrsFetch).mockImplementation((async (url: string) => {
+    if (serverNow && readsServerToday(url)) {
+      return serverNowBundle(serverNow);
+    }
     if (url.includes(`encounterType=${config.consultations.encounterType}`)) {
       return { data: { results: consultations, totalCount: consultations.length } };
     }
@@ -141,7 +150,7 @@ function serve({
       };
     }
     if (url.includes('/actcore/cardiology')) {
-      return { data: { nextDue: '2026-01-10' } };
+      return { data: { nextDue: cardiologyDue } };
     }
     if (url.includes('/form/')) {
       return {
@@ -304,6 +313,19 @@ describe('chart pages by role', () => {
     expect(await screen.findByTestId('consultation-cardiac-clinic')).toHaveTextContent('Gulu RRH');
     expect(screen.getByTestId('consultation-last')).toHaveTextContent(/Apr.*2026/);
     expect(screen.getByTestId('consultation-next')).toHaveAttribute('data-overdue', 'true');
+  });
+
+  it("marks a review due on the 13th overdue on the server's 14th, with the browser still on the 13th", async () => {
+    const serverNow = browserDayBehindServer();
+    try {
+      serve({ consultations: [consultation('new', '2026-06-01')], cardiologyDue: '2026-12-13', serverNow });
+
+      renderIn(<ConsultationCard patientUuid="winnie" />);
+
+      await vi.waitFor(() => expect(screen.getByTestId('consultation-next')).toHaveAttribute('data-overdue', 'true'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('links Details to the Consultation visits page, for a user who may not record one too', async () => {
@@ -693,11 +715,12 @@ describe('chart pages by role', () => {
 
   it('shows the INR pill when the next INR is overdue or within 48 hours, and not further ahead', () => {
     const inDays = (days: number) => new Date(Date.now() + days * 86400000);
-    const { rerender } = render(<InrPill nextInr={inDays(-3)} />);
+    const today = dayjs().format('YYYY-MM-DD');
+    const { rerender } = render(<InrPill nextInr={inDays(-3)} today={today} />);
     expect(screen.getByTestId('inr-status')).toHaveTextContent('INR overdue');
-    rerender(<InrPill nextInr={inDays(0)} />);
+    rerender(<InrPill nextInr={inDays(0)} today={today} />);
     expect(screen.getByTestId('inr-status')).toHaveTextContent('INR due today');
-    rerender(<InrPill nextInr={inDays(10)} />);
+    rerender(<InrPill nextInr={inDays(10)} today={today} />);
     expect(screen.queryByTestId('inr-status')).not.toBeInTheDocument();
   });
 });

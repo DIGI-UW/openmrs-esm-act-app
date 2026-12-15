@@ -1,4 +1,5 @@
 import React from 'react';
+import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,6 +15,7 @@ import {
   useRaisedFlags,
 } from './flag-gaps.resource';
 import FlagGapsWorkspace, { daysOpen, daysPending, type FlagActionWorkspaceProps } from './flag-gaps.workspace';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import { layouts, setLayout, tableSkeleton } from '../table-skeleton.test-helper';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
 
@@ -62,17 +64,19 @@ function showWorkspace(
   closeWorkspace = vi.fn(),
 ) {
   render(
-    <FlagGapsWorkspace
-      workspaceProps={props}
-      windowProps={null}
-      groupProps={{ patientUuid: 'patient-uuid' }}
-      launchChildWorkspace={launchChildWorkspace}
-      closeWorkspace={closeWorkspace}
-      workspaceName="rhd-flag-gaps-workspace"
-      windowName="patient-chart-clinical-forms"
-      isRootWorkspace
-      showActionMenu={false}
-    />,
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <FlagGapsWorkspace
+        workspaceProps={props}
+        windowProps={null}
+        groupProps={{ patientUuid: 'patient-uuid' }}
+        launchChildWorkspace={launchChildWorkspace}
+        closeWorkspace={closeWorkspace}
+        workspaceName="rhd-flag-gaps-workspace"
+        windowName="patient-chart-clinical-forms"
+        isRootWorkspace
+        showActionMenu={false}
+      />
+    </SWRConfig>,
   );
   return launchChildWorkspace;
 }
@@ -295,6 +299,17 @@ describe('flag gaps workspace', () => {
     expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
   });
 
+  it("counts the days open to the server's today, from the server's day the flag was raised", async () => {
+    serveServerNow(browserDayBehindServer());
+    // 23:00 on 13 Dec at the clinic, which the browser counts as its today.
+    raisedFlagsReturned([{ ...raisedFlag, raisedSince: '2026-12-13T23:00:00.000+0300', dismissible: false }]);
+    gapsReturned({ gaps: [firstGap] });
+
+    showWorkspace();
+
+    expect(await screen.findByText(/open for 1 days, since 13.Dec.2026/i)).toBeInTheDocument();
+  });
+
   it('asks before it dismisses the clicked flag, then closes the workspace', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     mockDismissFlag.mockResolvedValue(undefined);
@@ -374,19 +389,16 @@ describe('flag gaps workspace', () => {
 });
 
 describe('daysPending', () => {
-  it.each(layouts)(
-    'loads as a table skeleton of its columns in large rows on $layout',
-    ({ layout }) => {
-      setLayout(layout);
-      flagsReturned([], { isLoading: true });
+  it.each(layouts)('loads as a table skeleton of its columns in large rows on $layout', ({ layout }) => {
+    setLayout(layout);
+    flagsReturned([], { isLoading: true });
 
-      showWorkspace();
+    showWorkspace();
 
-      const { skeleton, columns } = tableSkeleton();
-      expect(columns).toBe(5);
-      expect(skeleton).toHaveClass('cds--data-table--lg');
-    },
-  );
+    const { skeleton, columns } = tableSkeleton();
+    expect(columns).toBe(5);
+    expect(skeleton).toHaveClass('cds--data-table--lg');
+  });
 
   it.each(layouts)('lists the gaps in a $size table on $layout', ({ layout, size }) => {
     setLayout(layout);
@@ -398,9 +410,9 @@ describe('daysPending', () => {
   });
 
   it('counts whole days from the day the flag was raised, whatever its hour', () => {
-    expect(daysOpen('2026-09-24T23:00:00.000Z', new Date('2026-09-25T00:30:00.000Z'))).toBe(1);
-    expect(daysOpen('2026-09-25T00:10:00.000Z', new Date('2026-09-25T23:00:00.000Z'))).toBe(0);
-    expect(daysOpen('2026-09-05T08:00:00.000+0000', new Date('2026-09-25T12:00:00.000Z'))).toBe(20);
+    expect(daysOpen('2026-09-24T23:00:00.000+0300', '2026-09-25')).toBe(1);
+    expect(daysOpen('2026-09-25T00:10:00.000+0300', '2026-09-25')).toBe(0);
+    expect(daysOpen('2026-09-05T08:00:00.000+0000', '2026-09-25')).toBe(20);
   });
 
   it('counts whole days since the encounter', () => {

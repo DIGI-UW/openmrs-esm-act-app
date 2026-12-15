@@ -40,6 +40,7 @@ import { useClinics } from '../programme-report/clinics.resource';
 import { ClinicFilters } from '../programme-report/programme-report.component';
 import { useProgrammeScope } from '../programme-report/programme-scope';
 import { type ReportRow, useReportDataset } from '../reports/report-dataset.resource';
+import { useServerToday } from '../server-now';
 import { urlWithFilters, useUrlFilters } from '../table-filters/url-filters';
 import { type DiseaseCategory, useDiseaseCategories } from './disease-categories.resource';
 import {
@@ -1410,7 +1411,8 @@ function ScreeningFromRegistrations({
  */
 function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: string | null; onShowAll: () => void }) {
   const { t } = useTranslation();
-  const months = useMemo(() => recentMonths(screeningMonthsOffered), []);
+  const { today, isLoading: todayLoading } = useServerToday();
+  const months = useMemo(() => recentMonths(screeningMonthsOffered, today), [today]);
   const { settingLabel, metricLabel } = useScreeningLabels();
   const [chosen, setChosen] = useState<{ start?: string; end?: string }>({});
   // The twelve months to the last one ended, as a clinic enters a month once it has ended.
@@ -1422,10 +1424,10 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
   // ACT Core holds a site administrator to their clinics; with none, ask nothing.
   const limit = useClinicLimit();
   const counted = limit.status === 'none' || (limit.status === 'ready' && limit.uuids.length > 0);
-  const pending = limit.status === 'pending';
+  const pending = limit.status === 'pending' || todayLoading;
   const params = useMemo(
-    () => (counted ? { clinics: Object.values(scope), startMonth: start, endMonth: end } : null),
-    [counted, scope, start, end],
+    () => (counted && !todayLoading ? { clinics: Object.values(scope), startMonth: start, endMonth: end } : null),
+    [counted, todayLoading, scope, start, end],
   );
   const { summary, error, isLoading, mutate } = useScreeningSummary(params);
   const screened = summary?.screened ?? 0;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { SWRConfig } from 'swr';
 import dayjs from 'dayjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -13,6 +13,7 @@ import {
 } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import { type Config, configSchema } from '../config-schema';
+import { browserDayBehindServer, readsServerToday, serverNowBundle } from '../server-now.test-helper';
 import { type ChartEncounter } from '../consultations/consultations.resource';
 import InrCard from './inr-card.component';
 import InrStatusFlag from './inr-status-flag.component';
@@ -70,8 +71,16 @@ function reading(
   } as ChartEncounter;
 }
 
-function serve(consultations: Array<ChartEncounter>, inr: Array<ChartEncounter>, updates: Array<ChartEncounter> = []) {
+function serve(
+  consultations: Array<ChartEncounter>,
+  inr: Array<ChartEncounter>,
+  updates: Array<ChartEncounter> = [],
+  serverNow?: string,
+) {
   vi.mocked(openmrsFetch).mockImplementation((async (url: string) => {
+    if (serverNow && readsServerToday(url)) {
+      return serverNowBundle(serverNow);
+    }
     const results = url.includes(`encounterType=${config.consultations.encounterType}`)
       ? consultations
       : url.includes(`encounterType=${config.inrReviews.encounterType}`)
@@ -250,6 +259,28 @@ describe('InrStatusFlag', () => {
     serve([onWarfarin], [reading(ago(60), 3.1)]);
     renderIn(<InrStatusFlag patientUuid="grace" />);
     expect(await screen.findByTestId('inr-value-status')).toHaveTextContent('INR 3.1 above target');
+  });
+
+  describe("on the server's today, with the browser still on the day before", () => {
+    beforeEach(() => {
+      serve([onWarfarin], [reading('2026-12-01', 2.4, { next: '2026-12-13' })], [], browserDayBehindServer());
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('says on the banner that an INR due on the 13th is overdue', async () => {
+      renderIn(<InrStatusFlag patientUuid="grace" />);
+
+      await vi.waitFor(() => expect(screen.getByTestId('inr-status')).toHaveTextContent('INR overdue'));
+    });
+
+    it('marks the next INR due on the 13th overdue on the card', async () => {
+      renderIn(<InrCard patientUuid="grace" />);
+
+      await vi.waitFor(() => expect(screen.getByTestId('inr-next')).toHaveAttribute('data-overdue', 'true'));
+    });
   });
 
   it('flags a patient whose only warfarin is a Medication Update', async () => {

@@ -41,6 +41,7 @@ import {
 import { logTime } from '../logs/log-time';
 import { UserLogPanel } from '../logs/user-log-panel.component';
 import { restErrorMessage } from '../rest-error-message';
+import { useServerToday } from '../server-now';
 import { TableEmptyState } from '../table-filters/empty-state.component';
 import { usePagedRows } from '../table-filters/paged-rows';
 import {
@@ -71,7 +72,11 @@ function activityOf(user: ActUser, since: number): Activity | null {
   return at.getTime() >= since ? 'recent' : null;
 }
 
-const recentSince = () => dayjs().subtract(RECENT_DAYS, 'day').startOf('day').valueOf();
+/** The start of the server's day RECENT_DAYS before `now`, the server's present moment in its own zone. */
+const recentSince = (now: string) =>
+  dayjs(now.replace(/T[\d:.]+/, 'T00:00:00'))
+    .subtract(RECENT_DAYS, 'day')
+    .valueOf();
 
 /**
  * ACT's Users page, as ACT 2.0's: each administrator sees the users they may administer, with their roles,
@@ -106,8 +111,9 @@ export default function Users() {
       userHasAccess(one, me),
     );
 
+  const { now } = useServerToday();
   const counts = useMemo(() => {
-    const since = recentSince();
+    const since = recentSince(now);
     const enabled = users.filter((user) => !user.retired);
     const activities = enabled.map((user) => activityOf(user, since));
     return {
@@ -115,7 +121,7 @@ export default function Users() {
       recent: activities.filter((one) => one === 'recent').length,
       never: activities.filter((one) => one === 'never').length,
     };
-  }, [users]);
+  }, [users, now]);
   const toggle = (filter: Activity) => () => setActivity(activity === filter ? null : filter);
   const figures: Array<Figure> = [
     { key: 'enabled', label: t('enabledUsers', 'Enabled users'), value: counts.enabled, loading: isLoading },
@@ -145,7 +151,7 @@ export default function Users() {
   // An activity figure counts enabled users only, so while one is pressed the table lists only those.
   const shown = useMemo(() => {
     const text = query.trim().toLowerCase();
-    const since = recentSince();
+    const since = recentSince(now);
     return users
       .filter((user) =>
         activity ? !user.retired && activityOf(user, since) === activity : showDisabled || !user.retired,
@@ -158,7 +164,7 @@ export default function Users() {
           user.roles.some((role) => role.display.toLowerCase().includes(text)),
       )
       .sort((a, b) => fullName(a).localeCompare(fullName(b)));
-  }, [users, query, showDisabled, activity]);
+  }, [users, query, showDisabled, activity, now]);
   const filters = useMemo(() => ({ query, showDisabled, activity }), [query, showDisabled, activity]);
   const { results, paginationProps } = usePagedRows(shown, filters);
 

@@ -6,6 +6,7 @@ import { fetchCurrentPatient, launchWorkspace2, openmrsFetch, saveVisit, showSna
 import routes from '../routes.json';
 import { signInWith } from '../access/sign-in.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { requestsBesideServerToday } from '../server-now.test-helper';
 import { screenPositiveRows } from './screen-positive.fixture';
 import ScreenPositive from './screen-positive.component';
 
@@ -50,7 +51,7 @@ describe('Screen positive, Record diagnosis', () => {
     await recordDiagnosis('Patient 2');
 
     await vi.waitFor(() => expect(launchWorkspace2).toHaveBeenCalled());
-    expect(vi.mocked(openmrsFetch).mock.calls[0][0]).toContain(informationForm.uuid);
+    expect(requestsBesideServerToday()[0][0]).toContain(informationForm.uuid);
     expect(saveVisit).not.toHaveBeenCalled();
     expect(launchWorkspace2).toHaveBeenCalledWith(
       'act-screen-positive-form-entry-workspace',
@@ -128,7 +129,7 @@ describe('Screen positive, Record diagnosis', () => {
     expect(
       within(screen.getByRole('row', { name: /Patient 2\b/ })).queryByRole('button', { name: 'Record diagnosis' }),
     ).not.toBeInTheDocument();
-    expect(openmrsFetch).not.toHaveBeenCalled();
+    expect(requestsBesideServerToday()).toHaveLength(0);
   });
 
   it("is the screen positive list's own workspace, scoped to its page", () => {

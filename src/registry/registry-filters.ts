@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { useClinicFilterDefaults } from '../session-clinic';
 import { type ReportRow } from '../reports/report-dataset.resource';
 import { parseReportDate } from '../reports/report-date';
@@ -33,7 +34,7 @@ export function useRegistryFilters() {
  * Whole days since the patient joined the flag's list, which ACT Core dates from when it first found the flag raised,
  * from the report's name=YYYY-MM-DD pairs; undefined when the report gives no date.
  */
-export function rowFlagDays(row: ReportRow, flag: string, now = new Date()) {
+export function rowFlagDays(row: ReportRow, flag: string, serverToday: string) {
   const pair = String(row.rhd_flag_dates ?? '')
     .split('|')
     .find((p) => p.slice(0, p.lastIndexOf('=')) === flag);
@@ -41,8 +42,7 @@ export function rowFlagDays(row: ReportRow, flag: string, now = new Date()) {
   if (!since) {
     return undefined;
   }
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((today.getTime() - since.getTime()) / (24 * 60 * 60 * 1000));
+  return Math.round((dayjs(serverToday).toDate().getTime() - since.getTime()) / (24 * 60 * 60 * 1000));
 }
 
 /** The RHD flags whose patient lists a patient is on, which the report separates by |. */

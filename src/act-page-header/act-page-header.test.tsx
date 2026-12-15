@@ -1,9 +1,11 @@
 import React from 'react';
+import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { useAssignedExtensions, useSession } from '@openmrs/esm-framework';
 import { homePrivilege, signInWith } from '../access/sign-in.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import ActHomeDashboard from '../act-home/act-home-dashboard.component';
 import Registry from '../registry/registry.component';
 import WaitingList from '../waiting-list/waiting-list.component';
@@ -108,6 +110,18 @@ describe('ACT page header', () => {
     const header = screen.getByTestId('act-page-header');
     expect(within(header).getByText('Uganda Heart Institute Tertiary')).toBeInTheDocument();
     expect(within(header).getByText('13-Oct-2026')).toBeInTheDocument();
+  });
+
+  it("dates the header by the server's today, with the browser still on the day before", async () => {
+    serveServerNow(browserDayBehindServer());
+
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <ActPageHeader title="Title" illustration={<span>Pictogram</span>} />
+      </SWRConfig>,
+    );
+
+    expect(await within(screen.getByTestId('act-page-header')).findByText('14-Dec-2026')).toBeInTheDocument();
   });
 
   it('shows actions on the right when given them', () => {

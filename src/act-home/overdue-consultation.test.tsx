@@ -1,4 +1,5 @@
 import React from 'react';
+import { SWRConfig } from 'swr';
 import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -6,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { navigate } from '@openmrs/esm-framework';
 import { atSessionLocation, homePrivilege, signInWith } from '../access/sign-in.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import OverdueConsultation from './overdue-consultation.component';
 
 vi.mock('../reports/report-dataset.resource', () => ({ useReportDataset: vi.fn() }));
@@ -56,6 +58,23 @@ describe('Overdue for consultation', () => {
       'href',
       '/openmrs/spa/patient/patient-2/chart',
     );
+  });
+
+  it("lists a patient whose review fell on the browser's today once the server's today is past it", async () => {
+    serveServerNow(browserDayBehindServer());
+    registry([row(1, '2026-12-13')]);
+
+    try {
+      render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <OverdueConsultation />
+        </SWRConfig>,
+      );
+
+      expect(await screen.findByRole('link', { name: 'Patient 1' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lists only the patients of the session's cardiac clinic", async () => {

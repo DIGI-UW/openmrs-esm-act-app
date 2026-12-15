@@ -1,10 +1,13 @@
 import React from 'react';
+import dayjs from 'dayjs';
 import { CalendarIcon, formatDate, LocationIcon, useSession } from '@openmrs/esm-framework';
+import { useServerToday } from '../server-now';
 import styles from './session-location-and-date.scss';
 
-/** The session location and today's date, on the right of every ACT page header. */
+/** The session location and the server's today, on the right of every ACT page header. */
 export function SessionLocationAndDate() {
   const { sessionLocation } = useSession();
+  const { today } = useServerToday();
   return (
     <div className={styles.headerMeta}>
       {sessionLocation?.display && (
@@ -15,7 +18,7 @@ export function SessionLocationAndDate() {
       )}
       <span className={styles.metaItem}>
         <CalendarIcon size={16} />
-        {formatDate(new Date(), { time: false, noToday: true })}
+        {formatDate(dayjs(today).toDate(), { time: false, noToday: true })}
       </span>
     </div>
   );

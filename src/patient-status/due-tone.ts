@@ -6,9 +6,9 @@ export type DueTone = 'red' | 'yellow' | 'green';
 /** How many days ahead counts as due soon: 48 hours after today. */
 export const DUE_SOON_DAYS = 2;
 
-/** Days from today to a YYYY-MM-DD due date, negative once it has passed. */
-export function daysUntil(nextDue: string, now = new Date()) {
-  return dayjs(nextDue).startOf('day').diff(dayjs(now).startOf('day'), 'day');
+/** Days from the server's today to a due date, both YYYY-MM-DD, negative once it has passed. */
+export function daysUntil(nextDue: string, today: string) {
+  return dayjs(nextDue).diff(dayjs(today), 'day');
 }
 
 /** Red once the date has passed, yellow when it falls today or in the next 48 hours, green after that. */

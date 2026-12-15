@@ -30,6 +30,7 @@ import { type Config } from '../config-schema';
 import { PRIVILEGE_ENTER_SCREENING_COUNTS } from '../constants';
 import { useClinicList } from '../programme-report/clinics.resource';
 import { restErrorMessage } from '../rest-error-message';
+import { useServerToday } from '../server-now';
 import {
   column,
   type Counts,
@@ -74,16 +75,18 @@ export default function ScreeningCounts() {
     isLoading: clinicsLoading,
     error: clinicsError,
   } = useClinicList([...clinicLocationTags.cardiac, ...clinicLocationTags.primaryCare]);
-  const months = useMemo(() => recentMonths(screeningMonthsOffered), []);
+  const { today, isLoading: todayLoading } = useServerToday();
+  const months = useMemo(() => recentMonths(screeningMonthsOffered, today), [today]);
   const { settingLabel, metricLabel } = useScreeningLabels();
   const [chosenClinic, setChosenClinic] = useState('');
   const offered = (uuid?: string) => clinics.some((option) => option.uuid === uuid);
   // The clinic the user is signed in at, where offered, so counts are not typed in for another.
   const clinic = [chosenClinic, sessionLocation?.uuid].find(offered) ?? clinics[0]?.uuid ?? '';
   const clinicName = clinics.find(({ uuid }) => uuid === clinic)?.display;
-  // The month before this one, which a clinic enters once it has ended.
-  const [month, setMonth] = useState(months[1]);
-  const { month: saved, error, isLoading, mutate } = useScreeningMonth(clinic || null, month);
+  // The month before the server's, which a clinic enters once it has ended, until one is picked.
+  const [picked, setMonth] = useState<string | null>(null);
+  const month = picked ?? months[1];
+  const { month: saved, error, isLoading, mutate } = useScreeningMonth(clinic && !todayLoading ? clinic : null, month);
   const { mutate: mutateCache } = useSWRConfig();
   // By clinic and month, so looking at another month and coming back keeps what was typed.
   const [edits, setEdits] = useState<Record<string, { draft: Draft; notes: string }>>({});
@@ -193,7 +196,7 @@ export default function ScreeningCounts() {
         </>
       );
     }
-    if (isLoading) {
+    if (isLoading || todayLoading) {
       return <SkeletonText paragraph lineCount={4} />;
     }
     return (

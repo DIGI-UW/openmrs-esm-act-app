@@ -17,6 +17,7 @@ import { type Config } from '../config-schema';
 import { patientChartUrl } from '../patient-chart-url';
 import { useNextCardiologyVisit } from '../patient-status/cardiology.resource';
 import { daysUntil } from '../patient-status/due-tone';
+import { useServerToday } from '../server-now';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
 import { useStartConsultation } from './consultations.component';
 import { useConsultations } from './consultations.resource';
@@ -33,6 +34,7 @@ export default function ConsultationCard({ patientUuid }: { patientUuid: string 
   const { contactCard, patientInformationForm } = useConfig<Config>();
   const { consultations, isLoading } = useConsultations(patientUuid);
   const { nextDue } = useNextCardiologyVisit(patientUuid);
+  const { today } = useServerToday();
   const { diagnosis, isLoading: diagnosisLoading } = useLatestDiagnosis(patientUuid);
   const { attributes } = usePersonDetails(patientUuid);
   const start = useStartConsultation(patientUuid);
@@ -53,7 +55,7 @@ export default function ConsultationCard({ patientUuid }: { patientUuid: string 
       id: 'next',
       label: t('nextCardiologyReview', 'Next cardiology review'),
       value: nextDue ? formatDate(parseDate(nextDue), { time: false, noToday: true }) : '--',
-      overdue: Boolean(nextDue) && daysUntil(nextDue) < 0,
+      overdue: Boolean(nextDue) && daysUntil(nextDue, today) < 0,
     },
     { id: 'diagnosis', label: t('diagnosis', 'Diagnosis'), value: diagnosis ?? '--' },
     {

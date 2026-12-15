@@ -2,10 +2,11 @@ import React from 'react';
 import dayjs from 'dayjs';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { openmrsFetch, showSnackbar, useSession } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
+import { serveServerNow } from '../server-now.test-helper';
 import ScreeningCounts from './screening-counts.component';
 import { type Counts, type ScreeningMonth } from './screening-counts.resource';
 
@@ -125,6 +126,19 @@ describe('Screening counts', () => {
     expect(cell('Health facility', 'Positive')).toHaveValue('5');
     expect(screen.getByLabelText('Notes')).toHaveValue('Two primary schools visited');
     expect(screen.getByText("Each row's age groups add up to its screened total.")).toBeInTheDocument();
+  });
+
+  it("opens on the month before the server's, and offers the server's month, when the browser is still on the month before", async () => {
+    // 21:30Z on 30 Nov is still November in a UTC browser and 00:30 on 1 Dec at the clinic.
+    vi.setSystemTime(new Date('2026-11-30T21:30:00.000Z'));
+    backendAnswers();
+    serveServerNow('2026-12-01T00:30:00.000+03:00');
+    renderPage();
+
+    await waitFor(() => expect(screen.getByLabelText('Month')).toHaveValue('2026-11'));
+    const months = within(screen.getByLabelText('Month')).getAllByRole('option');
+    expect(months[0]).toHaveValue('2026-12');
+    expect(mockOpenmrsFetch.mock.calls.some(([url]) => String(url).endsWith('month=2026-10'))).toBe(false);
   });
 
   it('opens on the clinic the user is signed in at, and names it when the month is saved', async () => {

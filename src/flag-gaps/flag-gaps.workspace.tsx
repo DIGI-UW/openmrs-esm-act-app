@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import useSWRImmutable from 'swr/immutable';
@@ -34,6 +35,7 @@ import {
   useRaisedFlags,
 } from './flag-gaps.resource';
 import { restErrorMessage } from '../rest-error-message';
+import { useServerToday } from '../server-now';
 import { MayEnterForm } from '../access/may-enter-form';
 import { type FormLauncher, useOpenFormInVisit } from '../visits/open-form-in-visit';
 import { openEncounterForm } from './open-encounter-form';
@@ -58,12 +60,12 @@ export function daysPending(encounterDatetime: string, now = new Date()) {
   return Math.floor((now.getTime() - new Date(encounterDatetime).getTime()) / DAY_MS);
 }
 
-/** Whole days from the day the flag was raised to today, as ACT 2.0 counted a critical data flag's days pending. */
-export function daysOpen(raisedSince: string, now = new Date()) {
-  const since = new Date(raisedSince);
-  const raisedDay = new Date(since.getFullYear(), since.getMonth(), since.getDate());
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((today.getTime() - raisedDay.getTime()) / DAY_MS);
+/**
+ * Whole days from the server's day the flag was raised, the first ten characters of a time in its zone, to the
+ * server's today, as ACT 2.0 counted a critical data flag's days pending.
+ */
+export function daysOpen(raisedSince: string, today: string) {
+  return dayjs(today).diff(dayjs(raisedSince.slice(0, 10)), 'day');
 }
 
 /** How long the flag has been open and, for a user who may, Dismiss, which asks before it dismisses. */
@@ -80,6 +82,7 @@ function FlagStatus({
   const [confirming, setConfirming] = useState(false);
   const [dismissing, setDismissing] = useState(false);
   const { mutate } = useSWRConfig();
+  const { today } = useServerToday();
 
   const dismiss = async () => {
     setDismissing(true);
@@ -102,8 +105,12 @@ function FlagStatus({
       {raised.raisedSince ? (
         <p className={styles.message}>
           {t('openForDays', 'Open for {{count}} days, since {{date}}', {
-            count: daysOpen(raised.raisedSince),
-            date: formatDate(new Date(raised.raisedSince), { mode: 'standard', time: false }),
+            count: daysOpen(raised.raisedSince, today),
+            date: formatDate(dayjs(raised.raisedSince.slice(0, 10)).toDate(), {
+              mode: 'standard',
+              time: false,
+              noToday: true,
+            }),
           })}
         </p>
       ) : null}

@@ -5,6 +5,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import { activityEntries, downloadEntries, readEntries, signInEntries } from './logs.fixture';
 import { UserLogPanel } from './user-log-panel.component';
 
@@ -80,6 +81,25 @@ describe('UserLogPanel', () => {
     expect(urls.find((url) => url.includes('kind=saved'))).toMatch(
       /^\/ws\/rest\/v1\/actcore\/activity\?username=dataClerk2&kind=saved&startDate=\d{4}-\d{2}-\d{2}&startIndex=0&limit=1$/,
     );
+  });
+
+  it("counts the week from seven days before the server's today, asking nothing by the browser's", async () => {
+    const urls = backend();
+    serveServerNow(browserDayBehindServer());
+    await signInWith(['View Audit Logs', 'View Read Audit Logs', 'View Security Audit Logs']);
+
+    try {
+      renderPanel();
+
+      await waitFor(() => expect(urls.filter((url) => url.includes('startDate='))).toHaveLength(3));
+      expect(urls.filter((url) => url.includes('startDate='))).toEqual([
+        expect.stringContaining('/actcore/activity?username=dataClerk2&kind=saved&startDate=2026-12-07&'),
+        expect.stringContaining('/actcore/reads?username=dataClerk2&startDate=2026-12-07&'),
+        expect.stringContaining('/actcore/download?username=dataClerk2&startDate=2026-12-07&'),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reads only the sources the signed-in administrator may: changes alone for View Audit Logs alone', async () => {

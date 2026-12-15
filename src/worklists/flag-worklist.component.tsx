@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import dayjs from 'dayjs';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDate, useConfig } from '@openmrs/esm-framework';
@@ -7,13 +8,17 @@ import { bothClinics, useRegistryReport, useSessionClinicReport } from '../regis
 import { type ReportRow } from '../reports/report-dataset.resource';
 import { parseReportDate } from '../reports/report-date';
 import { useRhdFlagList } from '../rhd-flags/rhd-flag-lists.resource';
+import { useServerToday } from '../server-now';
 import { type FlagWorklistConfig } from './flag-worklists';
 import { Worklist, type WorklistState, WorklistTable, whyKey } from './worklist.component';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** How long the patient has been on the flag's list, from the registry report's name=YYYY-MM-DD pairs. */
-function onListSince(t: TFunction, row: ReportRow, flag: string) {
+/**
+ * How long the patient has been on the flag's list to the server's today, from the registry report's name=YYYY-MM-DD
+ * pairs.
+ */
+function onListSince(t: TFunction, row: ReportRow, flag: string, today: Date) {
   const pair = String(row.rhd_flag_dates ?? '')
     .split('|')
     .find((p) => p.slice(0, p.lastIndexOf('=')) === flag);
@@ -21,22 +26,19 @@ function onListSince(t: TFunction, row: ReportRow, flag: string) {
   if (!since) {
     return '';
   }
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return t('onListForDays', 'On the list for {{count}} days', {
     count: Math.round((today.getTime() - since.getTime()) / DAY_MS),
   });
 }
 
-/** The date the patient is due by: "Overdue · was due …" once it has passed, else "Due …". */
-function dueBy(t: TFunction, value: unknown) {
+/** The date the patient is due by: "Overdue · was due …" once the server's today has passed it, else "Due …". */
+function dueBy(t: TFunction, value: unknown, today: Date) {
   const due = parseReportDate(value);
   if (!due) {
     return '';
   }
-  const now = new Date();
   const date = formatDate(due, { time: false, noToday: true });
-  return due < new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return due < today
     ? t('overdueWasDue', 'Overdue · was due {{date}}', { date })
     : t('dueOn', 'Due {{date}}', { date });
 }
@@ -52,17 +54,17 @@ export default function FlagWorklist(state: WorklistState) {
   const title = t(config.title);
   const { list, isLoading, error } = useRhdFlagList(flag);
   const registry = useSessionClinicReport(useRegistryReport(), bothClinics);
-  const entries = useMemo(
-    () =>
-      registry.rows
-        .filter((row) => rowFlags(row).includes(flag))
-        .map((row) => ({
-          row,
-          why: dueDateColumn ? dueBy(t, row[dueDateColumn]) : onListSince(t, row, flag),
-          whyKey: dueDateColumn ? whyKey('', parseReportDate(row[dueDateColumn])) : undefined,
-        })),
-    [registry.rows, flag, dueDateColumn, t],
-  );
+  const { today } = useServerToday();
+  const entries = useMemo(() => {
+    const day = dayjs(today).toDate();
+    return registry.rows
+      .filter((row) => rowFlags(row).includes(flag))
+      .map((row) => ({
+        row,
+        why: dueDateColumn ? dueBy(t, row[dueDateColumn], day) : onListSince(t, row, flag, day),
+        whyKey: dueDateColumn ? whyKey('', parseReportDate(row[dueDateColumn])) : undefined,
+      }));
+  }, [registry.rows, flag, dueDateColumn, t, today]);
   if (!isLoading && !error && !list) {
     return null;
   }

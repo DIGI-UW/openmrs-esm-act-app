@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { openmrsFetch } from '@openmrs/esm-framework';
+import { readsServerToday, serverNowBundle } from '../server-now.test-helper';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
@@ -58,6 +59,7 @@ export function backendAnswers({
   enrollments = [arcEnrollment, registryEnrollment],
   personFails = false,
   saveFails,
+  serverNow,
 }: {
   optIn?: string | null;
   consent?: string | null;
@@ -66,6 +68,8 @@ export function backendAnswers({
   personFails?: boolean;
   /** The REST error body a failed save responds with. */
   saveFails?: unknown;
+  /** The server's present moment, in its own zone. */
+  serverNow?: string;
 } = {}) {
   const posts: Array<{ url: string; body: unknown }> = [];
   mockOpenmrsFetch.mockImplementation(async (url: string, init?: { method?: string; body?: unknown }) => {
@@ -75,6 +79,9 @@ export function backendAnswers({
         throw Object.assign(new Error('Server responded with 400 (Bad Request)'), { responseBody: saveFails });
       }
       return { data: {} } as never;
+    }
+    if (serverNow && readsServerToday(url)) {
+      return serverNowBundle(serverNow) as never;
     }
     if (url.endsWith('/actcore/studies')) {
       return { data: { results: studies } } as never;

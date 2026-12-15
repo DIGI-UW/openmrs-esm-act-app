@@ -1,11 +1,13 @@
 import React from 'react';
+import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { navigate } from '@openmrs/esm-framework';
 import { setLayout } from '../table-skeleton.test-helper';
 import { signInWith } from '../access/sign-in.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { browserDayBehindServer, serveServerNow } from '../server-now.test-helper';
 import { registryRows } from './registry.fixture';
 import Registry from './registry.component';
 import { columnHeaders } from '../column-headers.test-helper';
@@ -127,6 +129,36 @@ describe('Registry flags column', () => {
       expect(floatingBoxOf('RHD lost to follow-up, RHD prophylaxis overdue')).not.toHaveStyle({ position: 'fixed' });
     },
   );
+
+  it("counts a flag's days open to the server's today", async () => {
+    serveServerNow(browserDayBehindServer());
+    setLayout('small-desktop');
+    vi.mocked(useReportDataset).mockReturnValue({
+      columns: [],
+      rows: withFlags(['RHD INR target missing']).map((row) => ({
+        ...row,
+        rhd_flag_dates: 'RHD INR target missing=2026-12-13',
+      })),
+      isLoading: false,
+      error: undefined,
+      mutate: vi.fn(),
+    });
+
+    try {
+      render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <Registry />
+        </SWRConfig>,
+      );
+
+      const flag = within(screen.getByRole('row', { name: /Patient 1\b/ })).getByRole('button', {
+        name: 'RHD INR target missing',
+      });
+      await waitFor(() => expect(flag).toHaveAccessibleDescription('RHD INR target missing (1 days)'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("gives each flag's days open in the tooltip, from the day the patient joined its list, even for one flag", async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

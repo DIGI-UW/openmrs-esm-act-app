@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineLoading, InlineNotification } from '@carbon/react';
@@ -17,6 +17,7 @@ import {
   PRIVILEGE_VIEW_SECURITY_AUDIT_LOGS,
 } from '../constants';
 import { restErrorMessage } from '../rest-error-message';
+import { useServerToday } from '../server-now';
 import { describeSignInDetails, logTime } from './log-time';
 import { asListed, type Paging, useActivity, useDownloads, useReads, useSignIns } from './logs.resource';
 import { useSignInLabels } from './sign-ins-tab.component';
@@ -60,15 +61,20 @@ export function UserLogPanel({
   const mayChanges = !!me && userHasAccess(PRIVILEGE_VIEW_AUDIT_LOGS, me);
   const mayReads = !!me && userHasAccess(PRIVILEGE_VIEW_READ_AUDIT_LOGS, me);
   const maySignIns = !!me && userHasAccess(PRIVILEGE_VIEW_SECURITY_AUDIT_LOGS, me);
-  const weekAgo = useMemo(() => dayjs().subtract(7, 'day').format('YYYY-MM-DD'), []);
+  const { today, isLoading: todayLoading } = useServerToday();
+  const weekAgo = dayjs(today).subtract(7, 'day').format('YYYY-MM-DD');
 
   const activity = useActivity({ username }, latest, mayChanges);
   const reads = useReads({ username }, latest, mayReads);
   const downloads = useDownloads({ username }, latest, mayReads);
   const signIns = useSignIns({ username }, latest, maySignIns);
-  const savedThisWeek = useActivity({ username, kind: 'saved', startDate: weekAgo }, countOnly, mayChanges);
-  const readThisWeek = useReads({ username, startDate: weekAgo }, countOnly, mayReads);
-  const downloadedThisWeek = useDownloads({ username, startDate: weekAgo }, countOnly, mayReads);
+  const savedThisWeek = useActivity(
+    { username, kind: 'saved', startDate: weekAgo },
+    countOnly,
+    mayChanges && !todayLoading,
+  );
+  const readThisWeek = useReads({ username, startDate: weekAgo }, countOnly, mayReads && !todayLoading);
+  const downloadedThisWeek = useDownloads({ username, startDate: weekAgo }, countOnly, mayReads && !todayLoading);
 
   const sources = [
     { source: 'activity' as const, ...activity, may: mayChanges },

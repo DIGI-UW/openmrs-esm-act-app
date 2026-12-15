@@ -21,6 +21,7 @@ import {
 } from '../clinical-flags/clinical-flags';
 import { type Config } from '../config-schema';
 import { useChartEncounters } from '../consultations/consultations.resource';
+import { useServerToday } from '../server-now';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
 import styles from '../styles/summary-card.scss';
 
@@ -41,6 +42,7 @@ export default function ProceduralRecommendationsCard({ patientUuid }: { patient
   const procedureEncounters = useChartEncounters(patientUuid, procedures.encounterType);
   const mayRecord = useMayEnterForm(procedures.form);
   const { open, isOpening } = useOpenFormInVisit(patientUuid);
+  const { today } = useServerToday();
   const isLoading = consults.isLoading || procedureEncounters.isLoading;
   const recommendations = isLoading
     ? []
@@ -53,7 +55,6 @@ export default function ProceduralRecommendationsCard({ patientUuid }: { patient
     return null;
   }
 
-  const today = dayjs().format('YYYY-MM-DD');
   const bandOf = (recommendation: ProceduralRecommendation) =>
     urgencyBands.find((band) => band.concept === recommendation.urgencyConcept);
   const dueOf = (recommendation: ProceduralRecommendation) => {
