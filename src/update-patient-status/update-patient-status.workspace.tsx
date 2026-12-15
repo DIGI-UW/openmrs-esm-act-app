@@ -200,7 +200,7 @@ export default function UpdatePatientStatusWorkspace({
     // the death last, so that a death is never on the person without its cause recorded.
     let enrolmentEnded = enrolmentSaved;
     try {
-      // Read again, so today is sent at the time of saving and the save stops when the server cannot be read.
+      // Read again, to send today as the time of saving and save nothing if the server is unreadable.
       const now = await readNow();
       if (enrolmentActive && !enrolmentSaved && mayEditPrograms) {
         await endEnrolment(enrolment!.uuid, chosen.uuid, date, enrolment!.dateEnrolled, now);
