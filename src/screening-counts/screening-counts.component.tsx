@@ -84,7 +84,7 @@ export default function ScreeningCounts() {
   const clinic = [chosenClinic, sessionLocation?.uuid].find(offered) ?? clinics[0]?.uuid ?? '';
   const clinicName = clinics.find(({ uuid }) => uuid === clinic)?.display;
   // The month before the server's, which a clinic enters once it has ended, until one is picked.
-  const [picked, setMonth] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const month = picked ?? months[1];
   const { month: saved, error, isLoading, mutate } = useScreeningMonth(clinic && !todayLoading ? clinic : null, month);
   const { mutate: mutateCache } = useSWRConfig();
@@ -344,7 +344,7 @@ export default function ScreeningCounts() {
               labelText={t('month', 'Month')}
               value={month}
               onChange={(event) => {
-                setMonth(event.target.value);
+                setPicked(event.target.value);
                 setSaveError(null);
               }}
             >

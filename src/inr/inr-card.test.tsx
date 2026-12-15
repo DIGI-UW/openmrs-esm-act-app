@@ -56,12 +56,12 @@ function reading(
 ) {
   return {
     uuid: `inr-${tested}`,
-    encounterDatetime: `${tested}T09:00:00.000+0300`,
+    encounterDatetime: `${tested.slice(0, 10)}T09:00:00.000+0300`,
     obs: [
       ...(indication ? [obs(i.indication, coded('indication', indication))] : []),
       ...(target ? [obs(i.target, coded('target', target))] : []),
       obs(i.group, null, [
-        obs(i.dateTested, `${tested}T12:00:00.000+0300`),
+        obs(i.dateTested, tested.includes('T') ? tested : `${tested}T12:00:00.000+0300`),
         obs(i.value, value),
         ...(change ? [obs(i.doseChange, coded('change', change))] : []),
         ...(newDose ? [obs(i.newDose, newDose)] : []),
@@ -281,6 +281,25 @@ describe('InrStatusFlag', () => {
 
       await vi.waitFor(() => expect(screen.getByTestId('inr-next')).toHaveAttribute('data-overdue', 'true'));
     });
+  });
+
+  it("leaves the value pill off a reading three months and an hour before the server's today", async () => {
+    serve(
+      [onWarfarin],
+      [reading('2026-09-13T23:00:00.000+0000', 3.1, { next: '2026-12-15' })],
+      [],
+      browserDayBehindServer(),
+    );
+    try {
+      renderIn(<InrStatusFlag patientUuid="grace" />);
+
+      expect(await screen.findByTestId('inr-status')).toBeInTheDocument();
+      await vi.waitFor(() => expect(openmrsFetch).toHaveBeenCalledWith('/ws/fhir2/R4/Location?_summary=count'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByTestId('inr-value-status')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('flags a patient whose only warfarin is a Medication Update', async () => {

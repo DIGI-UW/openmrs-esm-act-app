@@ -23,11 +23,13 @@ export function useServerNow(patientUuid: string | null) {
 
 /**
  * The server's present moment and its today, YYYY-MM-DD, for a page with or without a patient: read with a count of
- * the locations, which every signed-in user may read. The browser's own while the server's is read, so a request
- * dated by it waits for `isLoading` to clear, and if it cannot be read.
+ * the locations, which every signed-in user may read. Until the server's is read, or if it cannot be, the browser's
+ * own; a request dated by it waits for `isLoading` to clear. A failed read is not tried again, so that wait is short.
  */
 export function useServerToday() {
-  const { data, isLoading } = useSWR<string, Error>(`${fhirBaseUrl}/Location?_summary=count`, fetchServerNow);
+  const { data, isLoading } = useSWR<string, Error>(`${fhirBaseUrl}/Location?_summary=count`, fetchServerNow, {
+    shouldRetryOnError: false,
+  });
   const now = data ?? dayjs().format();
   return { now, today: now.slice(0, 10), isLoading };
 }

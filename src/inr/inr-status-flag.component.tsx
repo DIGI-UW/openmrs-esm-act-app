@@ -14,7 +14,7 @@ export default function InrStatusFlag({ patientUuid, patient }: { patientUuid: s
   const { onWarfarin, nextInr, reviews } = useInrReviews(deceased ? null : patientUuid);
   const { today } = useServerToday();
   const latest = reviews.find((review) => review.inr !== null);
-  const recent = latest && dayjs(latest.date).isAfter(dayjs().subtract(3, 'month'));
+  const recent = latest && dayjs(latest.date).isAfter(dayjs(today).subtract(3, 'month'));
   if (deceased || !onWarfarin) {
     return null;
   }

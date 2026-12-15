@@ -49,6 +49,38 @@ describe('Users', () => {
     );
   });
 
+  it("starts the last 30 days at the server's midnight when the browser's zone changes its clocks in between", async () => {
+    const signedInAt = (given: string, at: string) => {
+      const one = user(given.toLowerCase(), given, [CL], 'acimi');
+      return { ...one, userProperties: { ...one.userProperties, lastLoginTimestamp: String(Date.parse(at)) } };
+    };
+    backend(undefined, {
+      list: [
+        // 23:30 on 14 Oct at the clinic, the day before the server's 30 days start.
+        signedInAt('Anna', '2026-10-14T20:30:00.000Z'),
+        // 00:30 on 15 Oct at the clinic, the first of the server's 30 days.
+        signedInAt('Bea', '2026-10-14T21:30:00.000Z'),
+      ],
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-13T21:30:00.000Z'));
+    serveServerNow('2026-11-14T00:30:00.000+03:00');
+    // London is on summer time on 14 Oct and not on 14 Nov.
+    process.env.TZ = 'Europe/London';
+    try {
+      await signInAs(IA, ['Task: act.allClinics']);
+      renderPage();
+
+      await waitFor(() =>
+        expect(screen.getAllByTestId('act-users-figure').map((figure) => figure.textContent)).toContain(
+          'Signed in, last 30 days1',
+        ),
+      );
+    } finally {
+      process.env.TZ = 'UTC';
+    }
+  });
+
   it('lists the enabled users with their roles, clinics, last sign-in and status, and the disabled ones on request', async () => {
     backend();
     await signInAs(IA, ['Task: act.allClinics']);

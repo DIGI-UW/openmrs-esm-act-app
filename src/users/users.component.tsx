@@ -73,10 +73,11 @@ function activityOf(user: ActUser, since: number): Activity | null {
 }
 
 /** The start of the server's day RECENT_DAYS before `now`, the server's present moment in its own zone. */
-const recentSince = (now: string) =>
-  dayjs(now.replace(/T[\d:.]+/, 'T00:00:00'))
-    .subtract(RECENT_DAYS, 'day')
-    .valueOf();
+const recentSince = (now: string) => {
+  const day = dayjs(now.slice(0, 10)).subtract(RECENT_DAYS, 'day').format('YYYY-MM-DD');
+  const zone = /(Z|[+-]\d{2}:\d{2})$/.exec(now)?.[0] ?? '';
+  return Date.parse(`${day}T00:00:00${zone}`);
+};
 
 /**
  * ACT's Users page, as ACT 2.0's: each administrator sees the users they may administer, with their roles,

@@ -278,7 +278,13 @@ const FlagGapsWorkspace: React.FC<
           {gaps.map((gap) => (
             <TableRow key={`${gap.encounter}-${gap.concept.uuid}`}>
               <TableCell>{gap.form?.display ?? '--'}</TableCell>
-              <TableCell>{formatDate(new Date(gap.encounterDatetime), { mode: 'standard', time: false })}</TableCell>
+              <TableCell>
+                {formatDate(dayjs(gap.encounterDatetime.slice(0, 10)).toDate(), {
+                  mode: 'standard',
+                  time: false,
+                  noToday: true,
+                })}
+              </TableCell>
               <TableCell>{gap.concept.display}</TableCell>
               <TableCell>{daysPending(gap.encounterDatetime)}</TableCell>
               <TableCell>

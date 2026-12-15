@@ -2,7 +2,7 @@ import React from 'react';
 import dayjs from 'dayjs';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DonutChart, SimpleBarChart } from '@carbon/charts-react';
 import {
@@ -21,6 +21,7 @@ import { downloadCsv } from '../table-filters/csv';
 vi.mock('./dashboard-images', () => ({ sectionPng: vi.fn(async () => new Uint8Array([1, 2, 3])) }));
 import { sectionPng } from './dashboard-images';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { serveServerNow } from '../server-now.test-helper';
 import Dashboard from './dashboard.component';
 import { exportSections } from './dashboard-export';
 import DashboardExportWorkspace, { type DashboardExportWorkspaceProps } from './dashboard-export.workspace';
@@ -337,6 +338,12 @@ const paramsOf = (report: string) =>
     .mocked(useReportDataset)
     .mock.calls.filter(([uuid]) => uuid === report)
     .at(-1)?.[1];
+
+const summaryRequests = () =>
+  vi
+    .mocked(openmrsFetch)
+    .mock.calls.map(([url]) => String(url))
+    .filter((url) => url.includes('/actcore/screeningcounts/summary'));
 
 const page = () => (
   <SWRConfig value={{ provider: () => new Map() }}>
@@ -900,6 +907,17 @@ describe('Dashboard', () => {
     expect(await screen.findAllByTestId('dashboard-screening-step')).toHaveLength(3);
     expect(screen.getAllByText('No patients to count')).toHaveLength(1);
     expect(screen.queryByTestId('dashboard-screening-details')).not.toBeInTheDocument();
+  });
+
+  it("sums the screening counts to the server's last month, with the browser still on the month before", async () => {
+    vi.setSystemTime(new Date('2026-11-30T21:30:00.000Z'));
+    await signIn();
+    serveServerNow('2026-12-01T00:30:00.000+03:00');
+
+    renderPage();
+
+    await waitFor(() => expect(summaryRequests()).not.toHaveLength(0));
+    expect(summaryRequests().every((url) => url.includes('endMonth=2026-11'))).toBe(true);
   });
 
   it('tries again only the screening report that failed', async () => {

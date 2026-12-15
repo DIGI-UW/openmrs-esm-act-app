@@ -53,7 +53,7 @@ function Echocardiograms({ patientUuid }: { patientUuid: string }) {
   const { echocardiograms, error, isLoading } = useEchocardiograms(patientUuid);
   const { open: openForm, isOpening } = useOpenFormInVisit(patientUuid);
   const columns: Array<{ header: string; text: (echo: Echocardiogram) => string }> = [
-    { header: t('date', 'Date'), text: (echo) => formatDate(echo.date, { time: false }) },
+    { header: t('date', 'Date'), text: (echo) => formatDate(echo.date, { time: false, noToday: true }) },
     { header: t('mitralRegurgitation', 'Mitral regurgitation'), text: (echo) => coded(echo.mitralRegurgitation) },
     { header: t('mitralStenosis', 'Mitral stenosis'), text: (echo) => coded(echo.mitralStenosis) },
     { header: t('aorticRegurgitation', 'Aortic regurgitation'), text: (echo) => coded(echo.aorticRegurgitation) },
@@ -125,7 +125,7 @@ function Echocardiograms({ patientUuid }: { patientUuid: string }) {
                       <TableCell>
                         <EditButton
                           label={t('editEchocardiogram', 'Edit echocardiogram of {{date}}', {
-                            date: formatDate(echo.date, { time: false }),
+                            date: formatDate(echo.date, { time: false, noToday: true }),
                           })}
                           disabled={isOpening}
                           onClick={() => edit(echo)}
@@ -167,7 +167,7 @@ function Electrocardiograms({ patientUuid }: { patientUuid: string }) {
   const { open: openForm, isOpening } = useOpenFormInVisit(patientUuid);
   const title = t('electrocardiograms', 'Electrocardiograms');
   const columns: Array<{ header: string; text: (ecg: Electrocardiogram) => string }> = [
-    { header: t('date', 'Date'), text: (ecg) => formatDate(ecg.date, { time: false }) },
+    { header: t('date', 'Date'), text: (ecg) => formatDate(ecg.date, { time: false, noToday: true }) },
     { header: t('result', 'Result'), text: (ecg) => ecg.results.join(', ') || '--' },
     { header: t('otherFinding', 'Other finding'), text: (ecg) => ecg.otherFinding ?? '--' },
   ];
@@ -225,7 +225,7 @@ function Electrocardiograms({ patientUuid }: { patientUuid: string }) {
                     <TableCell>
                       <EditButton
                         label={t('editElectrocardiogram', 'Edit electrocardiogram of {{date}}', {
-                          date: formatDate(ecg.date, { time: false }),
+                          date: formatDate(ecg.date, { time: false, noToday: true }),
                         })}
                         disabled={isOpening}
                         onClick={() => edit(ecg)}
