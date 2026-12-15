@@ -1,5 +1,6 @@
 import useSWR from 'swr';
-import { fhirBaseUrl, openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
+import { useServerNow } from '../server-now';
 
 export interface Enrolment {
   uuid: string;
@@ -135,15 +136,9 @@ export function statusOptionsOf({
   });
 }
 
-/** The server's present moment: a FHIR search bundle's stamp, which the server writes in its own zone. */
-const fetchServerNow = (url: string) =>
-  openmrsFetch<{ meta: { lastUpdated: string } }>(url).then((response) => response.data.meta.lastUpdated);
-
 /**
  * The patient's registry enrolment, the states its workflow offers, whether the person is dead, and the server's
- * present moment with a way to read it again, which fails when the server cannot be read. The server's moment is in its
- * own zone, the clinic's, which the dates it stores are in, so its first ten characters are the clinic's today whatever
- * the browser's zone or clock.
+ * present moment with a way to read it again ({@link useServerNow}).
  */
 export function usePatientStatus(patientUuid: string | null, programUuid: string) {
   const enrolments = useSWR<Array<Enrolment>, Error>(
@@ -158,16 +153,15 @@ export function usePatientStatus(patientUuid: string | null, programUuid: string
     patientUuid ? `${restBaseUrl}/person/${patientUuid}?v=custom:(dead,deathDate,birthdate,gender)` : null,
     (url: string) => openmrsFetch<Person>(url).then((response) => response.data),
   );
-  const nowUrl = patientUuid ? `${fhirBaseUrl}/Patient?_id=${patientUuid}&_summary=count` : null;
-  const now = useSWR<string, Error>(nowUrl, fetchServerNow);
+  const serverNow = useServerNow(patientUuid);
   return {
     enrolment: enrolments.data ? registryEnrolmentOf(enrolments.data, programUuid) : null,
     program: program.data,
     person: person.data,
-    now: now.data,
-    readNow: () => now.mutate(fetchServerNow(nowUrl!), { revalidate: false }),
-    isLoading: enrolments.isLoading || program.isLoading || person.isLoading || now.isLoading,
-    error: enrolments.error ?? program.error ?? person.error ?? now.error,
+    now: serverNow.now,
+    readNow: serverNow.readNow,
+    isLoading: enrolments.isLoading || program.isLoading || person.isLoading || serverNow.isLoading,
+    error: enrolments.error ?? program.error ?? person.error ?? serverNow.error,
   };
 }
 

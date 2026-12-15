@@ -2,7 +2,7 @@ import React from 'react';
 import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signInWith } from '../access/sign-in.test-helper';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ScopedMutator, SWRConfig, useSWRConfig } from 'swr';
 import {
@@ -53,11 +53,21 @@ const winnie = {
  */
 function respondWith(
   summary: object | Error,
-  { encounters = [] as Array<object>, editPrivilege = 'Add Encounters' } = {},
+  {
+    encounters = [] as Array<object>,
+    editPrivilege = 'Add Encounters',
+    serverNow = dayjs().format('YYYY-MM-DDTHH:mm:ss.SSSZ') as string | null,
+  } = {},
 ) {
   mockOpenmrsFetch.mockImplementation(((url: string) => {
     if (summary instanceof Error) {
       return Promise.reject(summary);
+    }
+    // The server's stamp on a FHIR search bundle, in its own zone; null makes the read fail.
+    if (String(url).includes('/ws/fhir2/R4/Patient?')) {
+      return serverNow === null
+        ? Promise.reject(new Error('FHIR unavailable'))
+        : Promise.resolve({ data: { resourceType: 'Bundle', meta: { lastUpdated: serverNow }, total: 1 } });
     }
     if (String(url).includes('/encountertype/')) {
       return Promise.resolve({ data: { editPrivilege: { display: editPrivilege } } });
@@ -474,12 +484,12 @@ describe('ProphylaxisCard', () => {
           },
         ],
       });
-      const start = async (encounter: object) => {
+      const start = async (encounter: object, serverNow?: string) => {
         await signInWith(['Add Encounters', clinicalForms]);
         const user = userEvent.setup();
         respondWith(
           { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
-          { encounters: [encounter] },
+          { encounters: [encounter], serverNow },
         );
         renderCard();
         const button = await screen.findByRole('button', { name: /^Start prophylaxis/ });
@@ -512,6 +522,52 @@ describe('ProphylaxisCard', () => {
         expect(openForm).not.toHaveBeenCalled();
       });
 
+      it("in an update on the server's today, with the browser still on the day before, opens Update prophylaxis", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        // 21:30Z is 13 Dec in a UTC browser and 00:30 on 14 Dec at the clinic.
+        vi.setSystemTime(new Date('2026-12-13T21:30:00.000Z'));
+        try {
+          await start(none(config.prophylaxisUpdate.encounterType, '2026-12-14'), '2026-12-14T00:30:00.000+03:00');
+        } finally {
+          vi.useRealTimers();
+        }
+
+        expect(launchWorkspace2).toHaveBeenCalledWith('act-update-prophylaxis-workspace');
+        expect(openForm).not.toHaveBeenCalled();
+      });
+
+      it("disables Start prophylaxis while the server's today is read", async () => {
+        await signInWith(['Add Encounters', clinicalForms]);
+        respondWith(
+          { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
+          { encounters: [none(config.consultations.encounterType, '2026-06-10')] },
+        );
+        const served = mockOpenmrsFetch.getMockImplementation()!;
+        mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
+          String(url).includes('_summary=count')
+            ? new Promise(() => undefined)
+            : served(url, ...(rest as []))) as never);
+
+        renderCard();
+
+        await waitFor(() =>
+          expect(mockOpenmrsFetch.mock.calls.some(([url]) => String(url).includes('_summary=count'))).toBe(true),
+        );
+        expect(screen.getByRole('button', { name: /^Start prophylaxis/ })).toBeDisabled();
+      });
+
+      it("disables Start prophylaxis when the server's today cannot be read", async () => {
+        await signInWith(['Add Encounters', clinicalForms]);
+        respondWith(
+          { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
+          { encounters: [none(config.prophylaxisUpdate.encounterType, today)], serverNow: null },
+        );
+
+        renderCard();
+
+        expect(await screen.findByRole('button', { name: /^Start prophylaxis/ })).toBeDisabled();
+      });
+
       it("in today's update says Needs prescription to a user who may not record the update", async () => {
         await signInWith(['Add Encounters', clinicalForms]);
         respondWith(
@@ -523,6 +579,41 @@ describe('ProphylaxisCard', () => {
 
         expect(await screen.findByTestId('needs-prescription')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+      });
+
+      it("in today's update shows nothing to start, to a user who may not record the update, while the server's today is read", async () => {
+        await signInWith(['Add Encounters', clinicalForms]);
+        respondWith(
+          { ...winnie, type: null, regimen: null, intervalDays: null, status: 'none' },
+          { encounters: [none(config.prophylaxisUpdate.encounterType, today)], editPrivilege: 'Task: act.update' },
+        );
+        const served = mockOpenmrsFetch.getMockImplementation()!;
+        mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
+          String(url).includes('_summary=count')
+            ? new Promise(() => undefined)
+            : served(url, ...(rest as []))) as never);
+
+        renderCard();
+
+        await waitFor(() =>
+          expect(mockOpenmrsFetch.mock.calls.some(([url]) => String(url).includes('_summary=count'))).toBe(true),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(screen.queryByRole('button', { name: /^Start prophylaxis/ })).not.toBeInTheDocument();
+        expect(screen.queryByTestId('needs-prescription')).not.toBeInTheDocument();
+      });
+
+      it("keeps Start prophylaxis enabled when the server's today, already read, fails to be read again", async () => {
+        await start(none(config.consultations.encounterType, '2026-06-10'));
+        const served = mockOpenmrsFetch.getMockImplementation()!;
+        mockOpenmrsFetch.mockImplementation(((url: string, ...rest: Array<unknown>) =>
+          String(url).includes('_summary=count')
+            ? Promise.reject(new Error('FHIR unavailable'))
+            : served(url, ...(rest as []))) as never);
+
+        await act(() => mutateCache((key) => typeof key === 'string' && key.includes('_summary=count')));
+
+        expect(screen.getByRole('button', { name: /^Start prophylaxis/ })).toBeEnabled();
       });
 
       it("in today's update shows nothing to start while the update's privilege is being read", async () => {
@@ -585,6 +676,8 @@ describe('ProphylaxisCard', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Start prophylaxis/ }));
     expect(openForm).toHaveBeenCalledWith(config.consultations.form, config.consultations.concepts.prophylaxis);
+    // With no prescription on record there is no day to compare, so the server's today is not read.
+    expect(mockOpenmrsFetch.mock.calls.some(([url]) => String(url).includes('_summary=count'))).toBe(false);
     expect(screen.getByText('No prophylaxis prescribed yet. Start it in a consultation visit.')).toBeInTheDocument();
     expect(screen.queryByTestId('needs-prescription')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Record BPG/ })).not.toBeInTheDocument();

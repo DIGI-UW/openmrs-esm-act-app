@@ -2,19 +2,11 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import dayjs from 'dayjs';
-import {
-  Button,
-  ButtonSet,
-  Checkbox,
-  InlineLoading,
-  InlineNotification,
-  Select,
-  SelectItem,
-  TextInput,
-} from '@carbon/react';
+import { Button, ButtonSet, Checkbox, InlineLoading, InlineNotification, Select, SelectItem } from '@carbon/react';
 import {
   formatDate,
   getCoreTranslation,
+  OpenmrsDatePicker,
   parseDate,
   restBaseUrl,
   showSnackbar,
@@ -25,34 +17,44 @@ import {
 } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { restErrorMessage } from '../rest-error-message';
+import { useServerNow } from '../server-now';
 import { type CurrentPrescription, savePrescription, usePrescription } from './prescription.resource';
 import styles from './update-prophylaxis.scss';
 
 const day = (value: string) => formatDate(parseDate(value), { time: false });
+
+const isoDay = (value: Date | null) => (value ? dayjs(value).format('YYYY-MM-DD') : '');
 
 type WorkspaceProps = Workspace2DefinitionProps<object, object, { patientUuid: string }>;
 
 function UpdateForm({
   patientUuid,
   prescription,
+  today,
+  readNow,
   closeWorkspace,
 }: {
   patientUuid: string;
   prescription: CurrentPrescription | null;
+  /** The server's today, which the dates default to and may not pass. */
+  today: string;
+  readNow: () => Promise<string | undefined>;
   closeWorkspace: WorkspaceProps['closeWorkspace'];
 }) {
   const { t } = useTranslation();
   const { prophylaxisUpdate } = useConfig<Config>();
   const { sessionLocation } = useSession();
   const { mutate } = useSWRConfig();
-  const today = dayjs().format('YYYY-MM-DD');
   // The last-started prescription in force, which this edits; any others are carried as they are.
   const main = prescription?.main ?? null;
   const [regimen, setRegimen] = useState(main?.regimen.uuid ?? '');
-  const [started, setStarted] = useState(main?.started ?? today);
+  // Null while a date follows the server's today, which can be read again while the form is open.
+  const [pickedStart, setPickedStart] = useState<string | null>(main?.started ?? null);
+  const started = pickedStart ?? today;
   const [duration, setDuration] = useState(prescription?.duration?.uuid ?? '');
   const [stopping, setStopping] = useState(false);
-  const [stopped, setStopped] = useState(today);
+  const [pickedStop, setPickedStop] = useState<string | null>(null);
+  const stopped = pickedStop ?? today;
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -61,13 +63,17 @@ function UpdateForm({
       ? [main.regimen, ...prophylaxisUpdate.regimens]
       : prophylaxisUpdate.regimens;
   const chosen = regimens.find((one) => one.uuid === regimen);
+  // A stop stops the main prescription, so it may not be before that prescription's start.
+  const stopsFrom = main?.started ?? started;
   const valid =
-    Boolean(chosen && started) && (!stopping || Boolean(stopped && reason && stopped >= started)) && !saving;
+    Boolean(chosen && started && started <= today) &&
+    (!stopping || Boolean(stopped && reason && stopped >= stopsFrom && stopped <= today)) &&
+    !saving;
 
   const chooseRegimen = (uuid: string) => {
     setRegimen(uuid);
     // A changed regimen starts today, as ACT Core dates a prescription by its start.
-    setStarted(main && uuid === main.regimen.uuid ? main.started : today);
+    setPickedStart(main && uuid === main.regimen.uuid ? main.started : null);
   };
 
   const save = async () => {
@@ -80,7 +86,12 @@ function UpdateForm({
       return;
     }
     setSaving(true);
+    // Pin the shown days, so a re-read of the server's today cannot move them.
+    setPickedStart(started);
+    setPickedStop(stopped);
     try {
+      // Read again, so that a save after the server's midnight is a record of the new day.
+      const now = await readNow();
       await savePrescription({
         patient: patientUuid,
         location: sessionLocation.uuid,
@@ -94,7 +105,7 @@ function UpdateForm({
           stop: stopping ? { stopped, reason } : undefined,
         },
         main: main?.uuid ?? null,
-        today,
+        today: now!.slice(0, 10),
       });
     } catch (e) {
       showSnackbar({
@@ -162,12 +173,12 @@ function UpdateForm({
               <SelectItem key={one.uuid} value={one.uuid} text={one.label} />
             ))}
           </Select>
-          <TextInput
+          <OpenmrsDatePicker
             id="update-prophylaxis-started"
-            type="date"
             labelText={t('dateStarted', 'Date started')}
-            value={started}
-            onChange={(event) => setStarted(event.target.value)}
+            value={started || null}
+            maxDate={today}
+            onChange={(value) => setPickedStart(isoDay(value))}
           />
           <Select
             id="update-prophylaxis-duration"
@@ -190,13 +201,13 @@ function UpdateForm({
           )}
           {stopping && (
             <>
-              <TextInput
+              <OpenmrsDatePicker
                 id="update-prophylaxis-stopped"
-                type="date"
                 labelText={t('dateStopped', 'Date stopped')}
-                value={stopped}
-                min={started}
-                onChange={(event) => setStopped(event.target.value)}
+                value={stopped || null}
+                minDate={stopsFrom || undefined}
+                maxDate={today}
+                onChange={(value) => setPickedStop(isoDay(value))}
               />
               <Select
                 id="update-prophylaxis-reason"
@@ -229,9 +240,25 @@ function UpdateForm({
 export default function UpdateProphylaxisWorkspace({ closeWorkspace, groupProps: { patientUuid } }: WorkspaceProps) {
   const { t } = useTranslation();
   const { prophylaxisUpdate } = useConfig<Config>();
-  const { prescription, isLoading } = usePrescription(patientUuid, prophylaxisUpdate.concepts);
+  const { prescription, isLoading, error } = usePrescription(patientUuid, prophylaxisUpdate.concepts);
+  const { now, readNow, isLoading: isLoadingNow, error: nowError } = useServerNow(patientUuid);
 
-  return isLoading ? (
+  // A failed re-read keeps the form open, since the save reads the server's today again itself.
+  if (error || (nowError && !now)) {
+    return (
+      <Workspace2 title={t('updateProphylaxis', 'Update prophylaxis')}>
+        <InlineNotification
+          className={styles.body}
+          kind="error"
+          lowContrast
+          hideCloseButton
+          title={t('prophylaxisNotLoaded', 'The prophylaxis could not be loaded')}
+          subtitle={restErrorMessage(error ?? nowError)}
+        />
+      </Workspace2>
+    );
+  }
+  return isLoading || isLoadingNow || !now ? (
     <Workspace2 title={t('updateProphylaxis', 'Update prophylaxis')}>
       <InlineLoading className={styles.body} description={getCoreTranslation('loading')} />
     </Workspace2>
@@ -240,6 +267,8 @@ export default function UpdateProphylaxisWorkspace({ closeWorkspace, groupProps:
       key={prescription?.encounter.uuid}
       patientUuid={patientUuid}
       prescription={prescription}
+      today={now.slice(0, 10)}
+      readNow={readNow}
       closeWorkspace={closeWorkspace}
     />
   );

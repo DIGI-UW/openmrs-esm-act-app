@@ -1,11 +1,11 @@
 import React from 'react';
-import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, Tag } from '@carbon/react';
 import { AddIcon, launchWorkspace2, useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
 import { MayEnterForm, useFormDefinition, useMayEnterForm } from '../access/may-enter-form';
 import { type Config } from '../config-schema';
 import { heldBpgStep, useNextSteps } from '../next-steps/next-steps.resource';
+import { useServerNow } from '../server-now';
 import { useOpenFormInVisit } from '../visits/open-form-in-visit';
 import { usePrescription } from './prescription.resource';
 import { useProphylaxisSummary } from './prophylaxis.resource';
@@ -17,8 +17,8 @@ import styles from '../styles/summary-card.scss';
  * change the regimen, keeps both. A held BPG drops only this button: a withheld dose is still recorded from All forms.
  * With no prophylaxis in force, Start prophylaxis opens the consultation at its prophylaxis question, for a user who
  * may record a consultation; anyone else is told the patient needs a prescription. ACT Core counts only a day's first
- * prescription, so on the day of one Start prophylaxis edits it: a consultation in place, an update in its workspace,
- * which also needs the user to hold the update's privilege.
+ * prescription, so on the server's day of one Start prophylaxis edits it: a consultation in place, an update in its
+ * workspace, which also needs the user to hold the update's privilege.
  */
 export function RecordProphylaxisButtons({ patientUuid }: { patientUuid: string }) {
   const { t } = useTranslation();
@@ -37,7 +37,12 @@ export function RecordProphylaxisButtons({ patientUuid }: { patientUuid: string 
     error: prescriptionError,
     isLoading: isLoadingPrescription,
   } = usePrescription(patientUuid, prophylaxisUpdate.concepts);
-  const recordedToday = prescription?.day === dayjs().format('YYYY-MM-DD') ? prescription : null;
+  const {
+    now,
+    error: nowError,
+    isLoading: isLoadingNow,
+  } = useServerNow(summary?.status === 'none' && mayPrescribe && prescription?.day ? patientUuid : null);
+  const recordedToday = now && prescription?.day === now.slice(0, 10) ? prescription : null;
   const toUpdate = recordedToday !== null && recordedToday.encounter.encounterType.uuid !== consultations.encounterType;
 
   const startProphylaxis = () => {
@@ -50,13 +55,19 @@ export function RecordProphylaxisButtons({ patientUuid }: { patientUuid: string 
     }
   };
 
+  // Without the update's privilege, the server's day decides between Start and Needs prescription.
+  if (summary?.status === 'none' && isLoadingNow && !mayUpdate) {
+    return null;
+  }
   if (summary?.status === 'none' && mayPrescribe && (!toUpdate || mayUpdate)) {
     return (
       <Button
         kind="ghost"
         size="sm"
         renderIcon={(props) => <AddIcon size={16} {...props} />}
-        disabled={isOpening || isLoadingPrescription || Boolean(prescriptionError)}
+        disabled={
+          isOpening || isLoadingPrescription || isLoadingNow || Boolean(prescriptionError || (nowError && !now))
+        }
         onClick={startProphylaxis}
       >
         {t('startProphylaxis', 'Start prophylaxis')}
