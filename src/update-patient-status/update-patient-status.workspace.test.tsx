@@ -132,7 +132,7 @@ function serve({
   }) as never);
 }
 
-// When the server stamps a FHIR search bundle: its now, in its own zone; null when the read fails.
+// What the server stamps a FHIR search bundle with: its present moment, in its own zone; null makes the read fail.
 let serverNow: string | null;
 
 const posts = () =>
@@ -319,6 +319,10 @@ describe('UpdatePatientStatusWorkspace', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0][1].dateCompleted).toBe('2026-12-13T21:30:00.000Z');
+    // Once on opening and once at save.
+    expect(vi.mocked(openmrsFetch).mock.calls.filter(([url]) => String(url).includes('_summary=count'))).toHaveLength(
+      2,
+    );
   });
 
   it("dates a status chosen before the server's midnight and saved after it on the day it showed", async () => {

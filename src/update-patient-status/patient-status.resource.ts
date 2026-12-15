@@ -165,7 +165,7 @@ export function usePatientStatus(patientUuid: string | null, programUuid: string
     program: program.data,
     person: person.data,
     now: now.data,
-    readNow: () => now.mutate(fetchServerNow(nowUrl!)),
+    readNow: () => now.mutate(fetchServerNow(nowUrl!), { revalidate: false }),
     isLoading: enrolments.isLoading || program.isLoading || person.isLoading || now.isLoading,
     error: enrolments.error ?? program.error ?? person.error ?? now.error,
   };

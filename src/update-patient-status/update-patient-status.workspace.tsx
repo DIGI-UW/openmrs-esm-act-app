@@ -75,7 +75,7 @@ export default function UpdatePatientStatusWorkspace({
   } = usePatientStatus(patientUuid, patientStatus.programUuid);
   const today = serverNow.slice(0, 10);
   const [stateUuid, setStateUuid] = useState('');
-  // The server's today until a date is picked, or a death already recorded gives its own.
+  // The server's today until a date is picked, a death already recorded gives its own, or a save pins the day shown.
   const [picked, setPicked] = useState<string | null>(null);
   const date = picked ?? today;
   const [cause, setCause] = useState('');

@@ -205,7 +205,7 @@ describe('statusOptionsOf', () => {
 });
 
 describe('the requests', () => {
-  // The server's present moment, a day after the dates the requests are for.
+  // The server's present moment, after every date the requests are for, so none is sent as that moment.
   const now = '2026-12-15T10:00:00.000+03:00';
   afterEach(() => {
     vi.useRealTimers();
@@ -258,7 +258,7 @@ describe('the requests', () => {
     expect(bodyOf(1)).toEqual({ patient: 'winnie', program: registry, dateEnrolled: '2026-12-14', location: 'acimi' });
   });
 
-  it("sends the server's today as the server's present moment, whatever the browser's clock, and the browser's today bare", async () => {
+  it("sends the server's today as the server's present moment, whatever the browser's clock, and any other day bare", async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T09:00:00.000Z') });
     const serverNow = '2026-12-14T00:30:00.000+03:00';
     await markDead('person', '2026-12-13', 'Heart failure', serverNow);
