@@ -1,6 +1,5 @@
-import dayjs from 'dayjs';
 import useSWR from 'swr';
-import { openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
+import { fhirBaseUrl, openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 
 export interface Enrolment {
   uuid: string;
@@ -136,7 +135,11 @@ export function statusOptionsOf({
   });
 }
 
-/** The patient's registry enrolment, the states its workflow offers, and whether the person is dead. */
+/**
+ * The patient's registry enrolment, the states its workflow offers, whether the person is dead, and the server's today
+ * (YYYY-MM-DD). The server's today is the day of the FHIR search bundle's stamp, which the server writes in its own
+ * zone: the clinic's, which the dates it stores are in, whatever the browser's zone or clock.
+ */
 export function usePatientStatus(patientUuid: string | null, programUuid: string) {
   const enrolments = useSWR<Array<Enrolment>, Error>(
     patientUuid ? `${restBaseUrl}/programenrollment?patient=${patientUuid}&v=${enrolmentRepresentation}` : null,
@@ -150,24 +153,48 @@ export function usePatientStatus(patientUuid: string | null, programUuid: string
     patientUuid ? `${restBaseUrl}/person/${patientUuid}?v=custom:(dead,deathDate,birthdate,gender)` : null,
     (url: string) => openmrsFetch<Person>(url).then((response) => response.data),
   );
+  const today = useSWR<string, Error>(
+    patientUuid ? `${fhirBaseUrl}/Patient?_id=${patientUuid}&_summary=count` : null,
+    (url: string) =>
+      openmrsFetch<{ meta: { lastUpdated: string } }>(url).then((response) =>
+        response.data.meta.lastUpdated.slice(0, 10),
+      ),
+  );
   return {
     enrolment: enrolments.data ? registryEnrolmentOf(enrolments.data, programUuid) : null,
     program: program.data,
     person: person.data,
-    isLoading: enrolments.isLoading || program.isLoading || person.isLoading,
-    error: enrolments.error ?? program.error ?? person.error,
+    today: today.data,
+    isLoading: enrolments.isLoading || program.isLoading || person.isLoading || today.isLoading,
+    error: enrolments.error ?? program.error ?? person.error ?? today.error,
   };
 }
 
-/** A date as the server takes it: today as the present moment, so that a clock ahead of the server's is not the future. */
-const serverDate = (date: string) => (dayjs(date).isSame(dayjs(), 'day') ? new Date().toISOString() : date);
+/**
+ * A date as the server takes it: the server's today as the present moment, so that it is not the future to a server
+ * whose clock is behind the browser's, and any other day bare, which the server reads as its own midnight.
+ */
+const serverDate = (date: string, today: string) => (date === today ? new Date().toISOString() : date);
+
+/**
+ * A date sent no earlier than the instant on its day: the server reads a bare day as its midnight, which is before an
+ * enrolment or an end made later that day. Days compare as the server writes them, as an instant's offset may differ
+ * from the browser's.
+ */
+const notBefore = (date: string, today: string, instant: string) => {
+  const sent = serverDate(date, today);
+  if (date !== instant.slice(0, 10)) {
+    return sent;
+  }
+  return sent === date || new Date(sent).getTime() < new Date(instant).getTime() ? instant : sent;
+};
 
 /** Marks the person dead on the date with a coded cause, which core requires of a dead person. */
-export async function markDead(personUuid: string, deathDate: string, causeConcept: string) {
+export async function markDead(personUuid: string, deathDate: string, causeConcept: string, today: string) {
   await openmrsFetch(`${restBaseUrl}/person/${personUuid}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: { dead: true, deathDate: serverDate(deathDate), causeOfDeath: causeConcept },
+    body: { dead: true, deathDate: serverDate(deathDate, today), causeOfDeath: causeConcept },
   });
 }
 
@@ -197,6 +224,7 @@ export async function saveStatusAnswers({
   form,
   location,
   date,
+  today,
   answers,
 }: {
   patient: string;
@@ -204,9 +232,10 @@ export async function saveStatusAnswers({
   form: string;
   location: string | null;
   date: string;
+  today: string;
   answers: Array<StatusAnswer>;
 }) {
-  const obsDatetime = serverDate(date);
+  const obsDatetime = serverDate(date, today);
   const obs = answers.map((one) => ({ concept: one.concept, person: patient, value: one.value, obsDatetime }));
   const headers = { 'Content-Type': 'application/json' };
   const latest = await latestEncounterOf(patient, encounterType);
@@ -229,16 +258,15 @@ export async function saveStatusAnswers({
   });
 }
 
-/** The instant an enrolment ends on the date: not before it was enrolled, which carries a time of day. */
-const endOf = (date: string, dateEnrolled: string) => {
-  // A bare day reads as midnight, which core rejects as before an enrolment that carries a time of day.
-  const sent = serverDate(date);
-  return new Date(sent).getTime() < new Date(dateEnrolled).getTime() ? dateEnrolled : sent;
-};
-
 /** Ends the enrolment on the date in the given terminal state, which the registry, worklists and Dashboard read. */
-export async function endEnrolment(enrolmentUuid: string, stateUuid: string, date: string, dateEnrolled: string) {
-  const end = endOf(date, dateEnrolled);
+export async function endEnrolment(
+  enrolmentUuid: string,
+  stateUuid: string,
+  date: string,
+  dateEnrolled: string,
+  today: string,
+) {
+  const end = notBefore(date, today, dateEnrolled);
   await openmrsFetch(`${restBaseUrl}/programenrollment/${enrolmentUuid}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -256,15 +284,17 @@ export async function correctEnrolment({
   stateUuid,
   date,
   dateEnrolled,
+  today,
 }: {
   enrolmentUuid: string;
   endedStateUuid: string | null;
   stateUuid: string;
   date: string;
   dateEnrolled: string;
+  today: string;
 }) {
   const headers = { 'Content-Type': 'application/json' };
-  const end = endOf(date, dateEnrolled);
+  const end = notBefore(date, today, dateEnrolled);
   if (endedStateUuid) {
     await openmrsFetch(`${restBaseUrl}/programenrollment/${enrolmentUuid}/state/${endedStateUuid}`, {
       method: 'DELETE',
@@ -282,15 +312,25 @@ export async function correctEnrolment({
   });
 }
 
-/** Enrols a returning patient again from the date, at the login location, as ACT Core enrols on registration. */
-export async function reenrol(patientUuid: string, programUuid: string, date: string, location: string | null) {
+/**
+ * Enrols a returning patient again from the date, at the login location, as ACT Core enrols on registration: not before
+ * the ended enrolment's end, which ACT Core refuses as an overlap.
+ */
+export async function reenrol(
+  patientUuid: string,
+  programUuid: string,
+  date: string,
+  location: string | null,
+  today: string,
+  ended: string,
+) {
   await openmrsFetch(`${restBaseUrl}/programenrollment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: {
       patient: patientUuid,
       program: programUuid,
-      dateEnrolled: serverDate(date),
+      dateEnrolled: notBefore(date, today, ended),
       ...(location ? { location } : {}),
     },
   });

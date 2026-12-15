@@ -2,11 +2,12 @@ import React from 'react';
 import dayjs from 'dayjs';
 import useSWR, { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   getDefaultsFromConfigSchema,
   launchWorkspace2,
+  OpenmrsDatePicker,
   openmrsFetch,
   restBaseUrl,
   showSnackbar,
@@ -92,6 +93,8 @@ function serve({
   encounters = [] as Array<object>,
   failEnrolment = false,
   failPerson = false,
+  // When the server stamps a FHIR search bundle: its now, in its own zone.
+  serverNow = dayjs().format('YYYY-MM-DDTHH:mm:ss.SSSZ'),
 } = {}) {
   // An enrolment the workspace ends reads back ended, as the server would serve it.
   let served = enrolments;
@@ -106,6 +109,9 @@ function serve({
       return String(url).includes('/person/') && failPerson
         ? Promise.reject(new Error('Death refused'))
         : Promise.resolve({ data: {} });
+    }
+    if (String(url).includes('/ws/fhir2/R4/Patient?')) {
+      return Promise.resolve({ data: { resourceType: 'Bundle', meta: { lastUpdated: serverNow }, total: 1 } });
     }
     if (String(url).includes('/programenrollment?')) {
       return Promise.resolve({ data: { results: served } });
@@ -166,6 +172,10 @@ async function openWorkspace() {
   await screen.findByTestId('current-status');
 }
 const optionNames = () => screen.getAllByRole('option').map((one) => one.textContent);
+// The date as the picker shows it, and the props it was last given, which its mock does not render.
+const shown = (day: string) => dayjs(day).format('DD/MM/YYYY');
+const datePicker = () => vi.mocked(OpenmrsDatePicker).mock.lastCall![0];
+const bound = (which: 'minDate' | 'maxDate') => dayjs(datePicker()[which] as Date).format('YYYY-MM-DD');
 
 describe('UpdatePatientStatusWorkspace', () => {
   beforeEach(async () => {
@@ -189,7 +199,7 @@ describe('UpdatePatientStatusWorkspace', () => {
     expect(optionNames()).toEqual(['Choose a status', 'Lost to follow-up', 'Physical relocation', 'Deceased']);
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
-    expect(screen.getByLabelText('Date of status change')).toHaveValue(today);
+    expect(screen.getByLabelText('Date of status change')).toHaveValue(shown(today));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(closeWorkspace).toHaveBeenCalledWith({ discardUnsavedChanges: true }));
@@ -254,8 +264,7 @@ describe('UpdatePatientStatusWorkspace', () => {
     serve({ failPerson: true, encounters: information });
     await openWorkspace();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'dead');
-    await userEvent.clear(screen.getByLabelText('Date of death'));
-    await userEvent.type(screen.getByLabelText('Date of death'), '2026-03-01');
+    fireEvent.change(screen.getByLabelText('Date of death'), { target: { value: '2026-03-01' } });
     await userEvent.selectOptions(screen.getByLabelText('Cause of death'), HEART_FAILURE);
 
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -269,7 +278,7 @@ describe('UpdatePatientStatusWorkspace', () => {
     await waitFor(() => expect(fetchChartPatient).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByTestId('current-status')).not.toHaveTextContent('Active'));
     expect(screen.getByLabelText('Status')).toBeDisabled();
-    expect(screen.getByLabelText('Date of death')).toBeDisabled();
+    expect(datePicker().isDisabled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts()).toHaveLength(4));
     expect(posts().map(([url]) => url)).toEqual([
@@ -287,20 +296,38 @@ describe('UpdatePatientStatusWorkspace', () => {
     await waitFor(() => expect(fetchChartPatient).toHaveBeenCalledTimes(3));
   });
 
+  it("allows the day a patient was enrolled when the server's today is ahead of the browser's", async () => {
+    // 21:30 on 13 Dec in the browser is 00:30 on 14 Dec at the clinic, where the patient was enrolled ten minutes ago.
+    vi.setSystemTime(new Date('2026-12-13T21:30:00.000Z'));
+    serve({
+      enrolments: [{ ...active, dateEnrolled: '2026-12-14T00:20:00.000+0300' }],
+      serverNow: '2026-12-14T00:30:00.000+03:00',
+    });
+    await openWorkspace();
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByLabelText('Date of status change')).toHaveValue('14/12/2026');
+    expect(bound('minDate')).toBe('2026-12-14');
+    expect(bound('maxDate')).toBe('2026-12-14');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0][1].dateCompleted).toBe('2026-12-13T21:30:00.000Z');
+  });
+
   it('refuses a date before the enrolment or after today', async () => {
     serve();
     await openWorkspace();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
     const date = screen.getByLabelText('Date of status change');
+    expect(bound('minDate')).toBe('2026-01-10');
+    expect(bound('maxDate')).toBe(today);
 
-    await userEvent.clear(date);
-    await userEvent.type(date, '2025-12-31');
+    fireEvent.change(date, { target: { value: '2025-12-31' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.clear(date);
-    await userEvent.type(date, dayjs().add(1, 'day').format('YYYY-MM-DD'));
+    fireEvent.change(date, { target: { value: dayjs().add(1, 'day').format('YYYY-MM-DD') } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-03-01');
+    fireEvent.change(date, { target: { value: '2026-03-01' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
@@ -321,11 +348,9 @@ describe('UpdatePatientStatusWorkspace', () => {
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
     const date = screen.getByLabelText('Date of status change');
 
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-01-20');
+    fireEvent.change(date, { target: { value: '2026-01-20' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-02-01');
+    fireEvent.change(date, { target: { value: '2026-02-01' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
@@ -350,11 +375,9 @@ describe('UpdatePatientStatusWorkspace', () => {
     await userEvent.selectOptions(screen.getByLabelText('Cause of death'), MALARIA);
     const date = screen.getByLabelText('Date of death');
 
-    await userEvent.clear(date);
-    await userEvent.type(date, '1990-04-30');
+    fireEvent.change(date, { target: { value: '1990-04-30' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.clear(date);
-    await userEvent.type(date, '1990-05-01');
+    fireEvent.change(date, { target: { value: '1990-05-01' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
@@ -386,8 +409,8 @@ describe('UpdatePatientStatusWorkspace', () => {
       'Active (re-enrolled)',
     ]);
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'dead');
-    expect(screen.getByLabelText('Date of death')).toHaveValue(today);
-    expect(screen.getByLabelText('Date of death')).toBeEnabled();
+    expect(screen.getByLabelText('Date of death')).toHaveValue(shown(today));
+    expect(datePicker().isDisabled).toBe(false);
     await userEvent.selectOptions(screen.getByLabelText('Cause of death'), HEART_FAILURE);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -406,8 +429,8 @@ describe('UpdatePatientStatusWorkspace', () => {
     await openWorkspace();
 
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'dead');
-    expect(screen.getByLabelText('Date of death')).toHaveValue('2026-08-02');
-    expect(screen.getByLabelText('Date of death')).toBeDisabled();
+    expect(screen.getByLabelText('Date of death')).toHaveValue('02/08/2026');
+    expect(datePicker().isDisabled).toBe(true);
     await userEvent.selectOptions(screen.getByLabelText('Cause of death'), HEART_FAILURE);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -431,7 +454,7 @@ describe('UpdatePatientStatusWorkspace', () => {
     expect(screen.getByTestId('current-status')).toHaveTextContent(/Deceased/);
     expect(optionNames()).toEqual(['Choose a status', 'Deceased']);
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'dead');
-    expect(screen.getByLabelText('Date of death')).toHaveValue('2026-07-04');
+    expect(screen.getByLabelText('Date of death')).toHaveValue('04/07/2026');
     expect(screen.queryByLabelText('Cause of death')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -500,8 +523,7 @@ describe('UpdatePatientStatusWorkspace', () => {
     await openWorkspace();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'dead');
     const date = screen.getByLabelText('Date of death');
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-06-01');
+    fireEvent.change(date, { target: { value: '2026-06-01' } });
     await userEvent.selectOptions(screen.getByLabelText('Cause of death'), HEART_FAILURE);
     await userEvent.type(screen.getByLabelText('Details of death'), 'Collapsed at home');
     await userEvent.click(screen.getByRole('radio', { name: 'Yes' }));
@@ -533,8 +555,7 @@ describe('UpdatePatientStatusWorkspace', () => {
     await openWorkspace();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'dead');
     const date = screen.getByLabelText('Date of death');
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-06-01');
+    fireEvent.change(date, { target: { value: '2026-06-01' } });
     await userEvent.selectOptions(screen.getByLabelText('Cause of death'), MALARIA);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -645,12 +666,10 @@ describe('UpdatePatientStatusWorkspace', () => {
     await openWorkspace();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'reloc');
     const date = screen.getByLabelText('Date of status change');
-    expect(date).toHaveValue(today);
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-01-05');
+    expect(date).toHaveValue(shown(today));
+    fireEvent.change(date, { target: { value: '2026-01-05' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-08-10');
+    fireEvent.change(date, { target: { value: '2026-08-10' } });
     await userEvent.type(screen.getByLabelText('Relocation area'), 'Gulu');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -673,11 +692,9 @@ describe('UpdatePatientStatusWorkspace', () => {
     await openWorkspace();
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'reenrol');
     const date = screen.getByLabelText('Date of re-enrolment');
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-08-01');
+    fireEvent.change(date, { target: { value: '2026-08-01' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.clear(date);
-    await userEvent.type(date, '2026-09-01');
+    fireEvent.change(date, { target: { value: '2026-09-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(closeWorkspace).toHaveBeenCalledWith({ discardUnsavedChanges: true }));

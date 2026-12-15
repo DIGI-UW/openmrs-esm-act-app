@@ -17,6 +17,7 @@ import {
 import {
   formatDate,
   getCoreTranslation,
+  OpenmrsDatePicker,
   parseDate,
   restBaseUrl,
   showSnackbar,
@@ -63,10 +64,18 @@ export default function UpdatePatientStatusWorkspace({
   const { patientStatus } = useConfig<Config>();
   const { user, sessionLocation } = useSession();
   const { mutate } = useSWRConfig();
-  const { enrolment, program, person, isLoading, error } = usePatientStatus(patientUuid, patientStatus.programUuid);
-  const today = dayjs().format('YYYY-MM-DD');
+  const {
+    enrolment,
+    program,
+    person,
+    today = '',
+    isLoading,
+    error,
+  } = usePatientStatus(patientUuid, patientStatus.programUuid);
   const [stateUuid, setStateUuid] = useState('');
-  const [date, setDate] = useState(today);
+  // The server's today until a date is picked, or a death already recorded gives its own.
+  const [picked, setDate] = useState<string | null>(null);
+  const date = picked ?? today;
   const [cause, setCause] = useState('');
   const [details, setDetails] = useState('');
   const [pregnant, setPregnant] = useState('');
@@ -188,7 +197,7 @@ export default function UpdatePatientStatusWorkspace({
     let enrolmentEnded = enrolmentSaved;
     try {
       if (enrolmentActive && !enrolmentSaved && mayEditPrograms) {
-        await endEnrolment(enrolment!.uuid, chosen.uuid, date, enrolment!.dateEnrolled);
+        await endEnrolment(enrolment!.uuid, chosen.uuid, date, enrolment!.dateEnrolled, today);
         setEnrolmentSaved(true);
         enrolmentEnded = true;
       } else if (correcting && !enrolmentSaved) {
@@ -198,11 +207,19 @@ export default function UpdatePatientStatusWorkspace({
           stateUuid: chosen.uuid,
           date,
           dateEnrolled: enrolment!.dateEnrolled,
+          today,
         });
         setEnrolmentSaved(true);
         enrolmentEnded = true;
       } else if (reenrolling && !enrolmentSaved) {
-        await reenrol(patientUuid, patientStatus.programUuid, date, sessionLocation?.uuid ?? null);
+        await reenrol(
+          patientUuid,
+          patientStatus.programUuid,
+          date,
+          sessionLocation?.uuid ?? null,
+          today,
+          enrolment!.dateCompleted!,
+        );
         setEnrolmentSaved(true);
       }
       const toSave = answers();
@@ -213,12 +230,13 @@ export default function UpdatePatientStatusWorkspace({
           form: patientStatus.form,
           location: sessionLocation?.uuid ?? null,
           date,
+          today,
           answers: toSave,
         });
         setAnswersSaved(true);
       }
       if (chosen.death && !personDead && mayEditPeople) {
-        await markDead(patientUuid, date, cause);
+        await markDead(patientUuid, date, cause, today);
       }
     } catch (e) {
       showSnackbar({
@@ -288,9 +306,8 @@ export default function UpdatePatientStatusWorkspace({
                       <SelectItem key={one.uuid} value={one.uuid} text={one.name} />
                     ))}
                   </Select>
-                  <TextInput
+                  <OpenmrsDatePicker
                     id="update-patient-status-date"
-                    type="date"
                     labelText={
                       chosen?.death
                         ? t('dateOfDeath', 'Date of death')
@@ -298,11 +315,11 @@ export default function UpdatePatientStatusWorkspace({
                           ? t('dateOfReenrolment', 'Date of re-enrolment')
                           : t('dateOfStatusChange', 'Date of status change')
                     }
-                    value={date}
-                    min={earliest || undefined}
-                    max={today}
-                    disabled={enrolmentSaved || Boolean(chosen?.death && ended?.uuid === chosen.uuid)}
-                    onChange={(event) => answer(setDate)(event.target.value)}
+                    value={date ? dayjs(date).toDate() : null}
+                    minDate={earliest ? dayjs(earliest).toDate() : undefined}
+                    maxDate={dayjs(today).toDate()}
+                    isDisabled={enrolmentSaved || Boolean(chosen?.death && ended?.uuid === chosen.uuid)}
+                    onChange={(value) => answer(setDate)(value ? dayjs(value).format('YYYY-MM-DD') : '')}
                   />
                   {dyingNow && (
                     <>
