@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 import {
   type Enrolment,
@@ -206,6 +206,9 @@ describe('statusOptionsOf', () => {
 });
 
 describe('the requests', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   beforeEach(() =>
     vi
       .mocked(openmrsFetch)
@@ -247,8 +250,8 @@ describe('the requests', () => {
 
   it('enrols a returning patient again from the instant the last enrolment ended, when the date is its day', async () => {
     const ended = '2026-12-13T14:00:00.000+0300';
-    await reenrol('winnie', registry, '2026-12-13', 'acimi', '2026-12-15', ended);
-    await reenrol('winnie', registry, '2026-12-14', 'acimi', '2026-12-15', ended);
+    await reenrol('winnie', registry, '2026-12-13', 'acimi', ended, '2026-12-15');
+    await reenrol('winnie', registry, '2026-12-14', 'acimi', ended, '2026-12-15');
 
     expect(bodyOf(0)).toEqual({ patient: 'winnie', program: registry, dateEnrolled: ended, location: 'acimi' });
     expect(bodyOf(1)).toEqual({ patient: 'winnie', program: registry, dateEnrolled: '2026-12-14', location: 'acimi' });
@@ -258,13 +261,12 @@ describe('the requests', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T21:30:00.000Z') });
     await markDead('person', '2026-12-13', 'Heart failure', '2026-12-14');
     await markDead('person', '2026-12-14', 'Heart failure', '2026-12-14');
-    vi.useRealTimers();
 
     expect((bodyOf(0) as { deathDate: string }).deathDate).toBe('2026-12-13');
     expect((bodyOf(1) as { deathDate: string }).deathDate).toBe('2026-12-13T21:30:00.000Z');
   });
 
-  it("sends the server's today as the present moment, so a clock ahead of the server is not the future", async () => {
+  it("sends the server's today as the present moment, with its time of day", async () => {
     const today = dayjs().format('YYYY-MM-DD');
     await markDead('person', today, 'Heart failure', today);
     await endEnrolment('pe', 'ltfu', today, '2020-01-10T00:00:00.000+0000', today);

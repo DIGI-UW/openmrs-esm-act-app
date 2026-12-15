@@ -93,9 +93,9 @@ function serve({
   encounters = [] as Array<object>,
   failEnrolment = false,
   failPerson = false,
-  // When the server stamps a FHIR search bundle: its now, in its own zone.
-  serverNow = dayjs().format('YYYY-MM-DDTHH:mm:ss.SSSZ'),
+  serverNow: now = dayjs().format('YYYY-MM-DDTHH:mm:ss.SSSZ'),
 } = {}) {
+  serverNow = now;
   // An enrolment the workspace ends reads back ended, as the server would serve it.
   let served = enrolments;
   vi.mocked(openmrsFetch).mockImplementation(((url: string, init?: { method?: string }) => {
@@ -128,6 +128,9 @@ function serve({
     return Promise.resolve({ data: {} });
   }) as never);
 }
+
+// When the server stamps a FHIR search bundle: its now, in its own zone.
+let serverNow: string;
 
 const posts = () =>
   vi
@@ -307,12 +310,27 @@ describe('UpdatePatientStatusWorkspace', () => {
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
 
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
-    expect(screen.getByLabelText('Date of status change')).toHaveValue('14/12/2026');
+    expect(screen.getByLabelText('Date of status change')).toHaveValue(shown('2026-12-14'));
     expect(bound('minDate')).toBe('2026-12-14');
     expect(bound('maxDate')).toBe('2026-12-14');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0][1].dateCompleted).toBe('2026-12-13T21:30:00.000Z');
+  });
+
+  it("dates a status chosen before the server's midnight and saved after it on the day it showed", async () => {
+    vi.setSystemTime(new Date('2026-12-14T20:55:00.000Z'));
+    serve({ serverNow: '2026-12-14T23:55:00.000+03:00' });
+    await openWorkspace();
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'ltfu');
+    expect(screen.getByLabelText('Date of status change')).toHaveValue(shown('2026-12-14'));
+
+    vi.setSystemTime(new Date('2026-12-14T21:05:00.000Z'));
+    serverNow = '2026-12-15T00:05:00.000+03:00';
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0][1].dateCompleted).toBe('2026-12-14');
   });
 
   it('refuses a date before the enrolment or after today', async () => {

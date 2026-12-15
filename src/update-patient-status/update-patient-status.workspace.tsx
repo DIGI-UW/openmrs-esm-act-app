@@ -69,6 +69,7 @@ export default function UpdatePatientStatusWorkspace({
     program,
     person,
     today = '',
+    refreshToday,
     isLoading,
     error,
   } = usePatientStatus(patientUuid, patientStatus.programUuid);
@@ -196,8 +197,10 @@ export default function UpdatePatientStatusWorkspace({
     // the death last, so that a death is never on the person without its cause recorded.
     let enrolmentEnded = enrolmentSaved;
     try {
+      // A day picked as the server's today and saved after its midnight is that day, not the present moment.
+      const now = (await refreshToday()) ?? today;
       if (enrolmentActive && !enrolmentSaved && mayEditPrograms) {
-        await endEnrolment(enrolment!.uuid, chosen.uuid, date, enrolment!.dateEnrolled, today);
+        await endEnrolment(enrolment!.uuid, chosen.uuid, date, enrolment!.dateEnrolled, now);
         setEnrolmentSaved(true);
         enrolmentEnded = true;
       } else if (correcting && !enrolmentSaved) {
@@ -207,7 +210,7 @@ export default function UpdatePatientStatusWorkspace({
           stateUuid: chosen.uuid,
           date,
           dateEnrolled: enrolment!.dateEnrolled,
-          today,
+          today: now,
         });
         setEnrolmentSaved(true);
         enrolmentEnded = true;
@@ -217,8 +220,8 @@ export default function UpdatePatientStatusWorkspace({
           patientStatus.programUuid,
           date,
           sessionLocation?.uuid ?? null,
-          today,
           enrolment!.dateCompleted!,
+          now,
         );
         setEnrolmentSaved(true);
       }
@@ -230,13 +233,13 @@ export default function UpdatePatientStatusWorkspace({
           form: patientStatus.form,
           location: sessionLocation?.uuid ?? null,
           date,
-          today,
+          today: now,
           answers: toSave,
         });
         setAnswersSaved(true);
       }
       if (chosen.death && !personDead && mayEditPeople) {
-        await markDead(patientUuid, date, cause, today);
+        await markDead(patientUuid, date, cause, now);
       }
     } catch (e) {
       showSnackbar({
@@ -315,9 +318,9 @@ export default function UpdatePatientStatusWorkspace({
                           ? t('dateOfReenrolment', 'Date of re-enrolment')
                           : t('dateOfStatusChange', 'Date of status change')
                     }
-                    value={date ? dayjs(date).toDate() : null}
-                    minDate={earliest ? dayjs(earliest).toDate() : undefined}
-                    maxDate={dayjs(today).toDate()}
+                    value={date || null}
+                    minDate={earliest || undefined}
+                    maxDate={today}
                     isDisabled={enrolmentSaved || Boolean(chosen?.death && ended?.uuid === chosen.uuid)}
                     onChange={(value) => answer(setDate)(value ? dayjs(value).format('YYYY-MM-DD') : '')}
                   />
