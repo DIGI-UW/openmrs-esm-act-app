@@ -38,6 +38,22 @@ const procedureDone = (date: string, procedure: unknown): ChartEncounter =>
     obs: [obs(p.date, `${date}T00:00:00.000+0300`), obs(p.surgeryType, null, [obs(p.surgeryType, procedure)])],
   }) as ChartEncounter;
 
+/**
+ * A consultation recommending Procedure Type None that still carries a procedure answer, which only the None filter
+ * keeps from counting as open.
+ */
+const recommendingNone = (date: string): ChartEncounter =>
+  ({
+    uuid: date,
+    encounterDatetime: `${date}T09:00:00.000+0300`,
+    obs: [
+      obs(c.recommendation, null, [
+        obs(c.procedureType, { uuid: '1107AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', display: 'None' }),
+        obs(c.recommendation, MVR),
+      ]),
+    ],
+  }) as ChartEncounter;
+
 const plain = (date: string): ChartEncounter => ({
   uuid: date,
   encounterDatetime: `${date}T09:00:00.000+0300`,
@@ -70,7 +86,8 @@ describe('clinical banner flags', () => {
 
   it('ages the procedural recommendation from the first consultation of the latest run that recommends its procedure', () => {
     expect(procedureStatus([], c, now)).toBeNull();
-    expect(procedureStatus([plain('2026-09-01'), recommending('2025-01-01', MVR)], c, now)).toBe('none');
+    expect(procedureStatus([plain('2026-09-01'), recommending('2025-01-01', MVR)], c, now)).toBeNull();
+    expect(procedureStatus([recommendingNone('2026-09-01'), recommending('2025-01-01', MVR)], c, now)).toBeNull();
     expect(procedureStatus([recommending('2026-09-01', MVR), recommending('2026-03-01', MVR)], c, now)).toBe('recent');
     expect(
       procedureStatus(
@@ -90,8 +107,8 @@ describe('clinical banner flags', () => {
     const done = doneProcedures([procedureDone('2026-10-20', MVR)], p);
     expect(done).toEqual([{ procedure: 'mvr', day: '2026-10-20' }]);
     // Done after the recommendation, and on its day: no open recommendation.
-    expect(procedureStatus([recommending('2026-09-01', MVR)], c, now, done)).toBe('none');
-    expect(procedureStatus([recommending('2026-10-20', MVR)], c, now, done)).toBe('none');
+    expect(procedureStatus([recommending('2026-09-01', MVR)], c, now, done)).toBeNull();
+    expect(procedureStatus([recommending('2026-10-20', MVR)], c, now, done)).toBeNull();
     // Recommended again after the procedure: open again, and recent.
     expect(procedureStatus([recommending('2026-10-21', MVR), recommending('2026-09-01', MVR)], c, now, done)).toBe(
       'recent',
@@ -111,13 +128,13 @@ describe('clinical banner flags', () => {
     expect(needsConfirmatoryEcho([], SCREEN)).toBe(false);
   });
 
-  function serve(prophylaxisStatus: string, bpgOnHold = false) {
+  function serve(prophylaxisStatus: string, bpgOnHold = false, consultation = recommending('2026-09-01', MVR)) {
     vi.mocked(openmrsFetch).mockImplementation((async (url: string) => {
       if (url.includes(`encounterType=${diagnosisConcepts.encounterTypes.patientInformation}`)) {
         return { data: { results: [patientInformation(YES, false)], totalCount: 1 } };
       }
       if (url.includes(`encounterType=${config.consultations.encounterType}`)) {
-        return { data: { results: [recommending('2026-09-01', MVR)], totalCount: 1 } };
+        return { data: { results: [consultation], totalCount: 1 } };
       }
       if (url.includes('/actcore/prophylaxis')) {
         return { data: { status: prophylaxisStatus, type: bpgOnHold ? 'BPG' : null, nextDue: null, bpgOnHold } };
@@ -145,6 +162,20 @@ describe('clinical banner flags', () => {
     expect(vi.mocked(openmrsFetch).mock.calls.some(([url]) => String(url).includes('/actcore/prophylaxis'))).toBe(
       false,
     );
+  });
+
+  it.each([
+    ['blank', plain('2026-09-01')],
+    ['None, no intervention recommended', recommendingNone('2026-09-01')],
+  ])('shows a clinician no procedural flag when the latest consultation records %s', async (_, consultation) => {
+    await signInWith(['Get Encounters', 'Get Observations', 'Task: act.enterClinicalForms']);
+    serve('none', false, consultation);
+
+    renderFlags();
+
+    expect(await screen.findByTestId('echo-status')).toBeInTheDocument();
+    expect(screen.queryByTestId('procedure-status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/procedural rec/i)).not.toBeInTheDocument();
   });
 
   it('shows anyone else only the echo flag', async () => {
