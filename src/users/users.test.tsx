@@ -66,6 +66,7 @@ describe('Users', () => {
     vi.setSystemTime(new Date('2026-11-13T21:30:00.000Z'));
     serveServerNow('2026-11-14T00:30:00.000+03:00');
     // London is on summer time on 14 Oct and not on 14 Nov.
+    const zone = process.env.TZ;
     process.env.TZ = 'Europe/London';
     try {
       await signInAs(IA, ['Task: act.allClinics']);
@@ -77,7 +78,7 @@ describe('Users', () => {
         ),
       );
     } finally {
-      process.env.TZ = 'UTC';
+      process.env.TZ = zone;
     }
   });
 

@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { useState } from 'react';
 import useSWR from 'swr';
 import { fhirBaseUrl, openmrsFetch } from '@openmrs/esm-framework';
 
@@ -30,6 +31,7 @@ export function useServerToday() {
   const { data, isLoading } = useSWR<string, Error>(`${fhirBaseUrl}/Location?_summary=count`, fetchServerNow, {
     shouldRetryOnError: false,
   });
-  const now = data ?? dayjs().format();
+  const [browserNow] = useState(() => dayjs().format());
+  const now = data ?? browserNow;
   return { now, today: now.slice(0, 10), isLoading };
 }

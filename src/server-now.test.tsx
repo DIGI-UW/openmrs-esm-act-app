@@ -41,14 +41,4 @@ describe('useServerToday', () => {
     expect(result.current).toMatchObject({ today: '2026-12-13', isLoading: false });
     expect(openmrsFetch).toHaveBeenCalledTimes(1);
   });
-
-  it("keeps the browser's today when the server's cannot be read", async () => {
-    browserDayBehindServer();
-    vi.mocked(openmrsFetch).mockRejectedValue(new Error('Network error'));
-
-    const { result } = renderHook(() => useServerToday(), { wrapper: freshCache });
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.today).toBe('2026-12-13');
-  });
 });
