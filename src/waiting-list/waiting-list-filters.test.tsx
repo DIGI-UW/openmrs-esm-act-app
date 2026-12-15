@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { atSessionLocation, signInWith } from '../access/sign-in.test-helper';
 import { columnHeaders } from '../column-headers.test-helper';
+import { actIdIn } from '../patient-cell/patient-cell.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { waitingListRows } from './waiting-list.fixture';
 import WaitingList from './waiting-list.component';
@@ -28,7 +29,7 @@ function shownIds() {
   return screen
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[headers.indexOf('ACT ID')].textContent);
+    .map((row) => actIdIn(within(row).getAllByRole('cell')[headers.indexOf('Patient')]));
 }
 
 function options(label: string) {
@@ -220,6 +221,62 @@ describe('Procedural waiting list filters and CSV', () => {
     expect(screen.getByText(/1–10 of/)).toBeInTheDocument();
   });
 
+  it('shows the recommendations matching what is typed in Search this list, by name or ACT ID', async () => {
+    render(<WaitingList />);
+    await userEvent.selectOptions(screen.getByLabelText(/items per page/i), '50');
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search this list' }), 'patient 2');
+
+    expect([...shownIds()].sort()).toEqual(
+      rows
+        .filter((row) => row.full_name.toLowerCase().includes('patient 2'))
+        .map((row) => row.rhd_id)
+        .sort(),
+    );
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.type(screen.getByRole('searchbox'), 'RHD00007');
+    expect(shownIds()).toEqual(['rhd00007']);
+  });
+
+  it('downloads only the rows matching the search, and records the search with the filters', async () => {
+    render(<WaitingList />);
+    await choose('Procedure type', 'Surgery');
+    await userEvent.type(screen.getByRole('searchbox'), 'patient 2');
+
+    const lines = (await downloadedCsv()).trim().split('\r\n');
+
+    const expected = rows.filter((row) => row.procedure_type === 'Surgery' && row.full_name.startsWith('Patient 2'));
+    expect(
+      lines
+        .slice(1)
+        .map((line) => line.split(',')[0])
+        .sort(),
+    ).toEqual(expected.map((row) => row.full_name).sort());
+    expect((vi.mocked(openmrsFetch).mock.lastCall[1].body as { filters: object }).filters).toMatchObject({
+      type: 'Surgery',
+      search: 'patient 2',
+    });
+  });
+
+  it('says so when nothing matches the search, rather than saying the list is empty', async () => {
+    render(<WaitingList />);
+
+    await userEvent.type(screen.getByRole('searchbox'), 'nobody');
+
+    expect(screen.getByTestId('filter-empty-state')).toBeInTheDocument();
+    expect(screen.queryByText('There are no procedural recommendations to display')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the first page when the search changes', async () => {
+    render(<WaitingList />);
+    await userEvent.click(screen.getByRole('button', { name: /next page/i }));
+    expect(screen.getByText(/11–20 of/)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('searchbox'), 'patient');
+
+    expect(screen.getByText(/1–10 of/)).toBeInTheDocument();
+  });
+
   it('downloads the filtered rows from every page, with the visible columns', async () => {
     render(<WaitingList />);
     await choose('Procedure type', 'Surgery');
@@ -227,9 +284,9 @@ describe('Procedural waiting list filters and CSV', () => {
     const lines = (await downloadedCsv()).trim().split('\r\n');
 
     expect(lines[0]).toBe(
-      'ACT ID,Sex,Age,Date of birth,Type,Procedure,Urgency,Days pending,District,Contraindications,Suitable for repair',
+      'Patient,ACT ID,Sex,Age,Date of birth,Type,Procedure,Urgency,Days pending,District,Contraindications,Suitable for repair',
     );
     expect(lines).toHaveLength(1 + rows.filter((row) => row.procedure_type === 'Surgery').length);
-    expect(lines.slice(1).every((line) => line.split(',')[4] === 'Surgery')).toBe(true);
+    expect(lines.slice(1).every((line) => line.split(',')[5] === 'Surgery')).toBe(true);
   });
 });
