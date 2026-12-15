@@ -132,7 +132,7 @@ function serve({
   }) as never);
 }
 
-// What the server stamps a FHIR search bundle with: its present moment, in its own zone; null makes the read fail.
+// The server's stamp on a FHIR search bundle, in its own zone; null makes the read fail.
 let serverNow: string | null;
 
 const posts = () =>
@@ -303,7 +303,7 @@ describe('UpdatePatientStatusWorkspace', () => {
   });
 
   it("allows the day a patient was enrolled when the server's today is ahead of the browser's", async () => {
-    // 21:30 on 13 Dec in the browser is 00:30 on 14 Dec at the clinic, where the patient was enrolled ten minutes ago.
+    // 21:30 on 13 Dec in the browser is 00:30 on 14 Dec at the clinic, after the enrolment.
     vi.setSystemTime(new Date('2026-12-13T21:30:00.000Z'));
     serve({
       enrolments: [{ ...active, dateEnrolled: '2026-12-14T00:20:00.000+0300' }],
