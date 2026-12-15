@@ -178,7 +178,6 @@ async function openWorkspace() {
   await screen.findByTestId('current-status');
 }
 const optionNames = () => screen.getAllByRole('option').map((one) => one.textContent);
-// The date as the picker's mock shows it.
 const shown = (day: string) => dayjs(day).format('DD/MM/YYYY');
 // The props the picker was last given: its mock renders neither its bounds nor whether it is disabled.
 const datePicker = () => vi.mocked(OpenmrsDatePicker).mock.lastCall![0];
@@ -303,7 +302,7 @@ describe('UpdatePatientStatusWorkspace', () => {
   });
 
   it("allows the day a patient was enrolled when the server's today is ahead of the browser's", async () => {
-    // 21:30 on 13 Dec in the browser is 00:30 on 14 Dec at the clinic, after the enrolment.
+    // 21:30Z is 13 Dec in a UTC browser and 00:30 on 14 Dec at the clinic, after the enrolment.
     vi.setSystemTime(new Date('2026-12-13T21:30:00.000Z'));
     serve({
       enrolments: [{ ...active, dateEnrolled: '2026-12-14T00:20:00.000+0300' }],

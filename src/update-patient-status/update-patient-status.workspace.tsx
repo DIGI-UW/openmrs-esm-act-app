@@ -75,7 +75,7 @@ export default function UpdatePatientStatusWorkspace({
   } = usePatientStatus(patientUuid, patientStatus.programUuid);
   const today = serverNow.slice(0, 10);
   const [stateUuid, setStateUuid] = useState('');
-  // The server's today unless a date is picked, a recorded death gives one, or a save pins it.
+  // Null until a date is set, as the server's today is not read yet on the first render.
   const [picked, setPicked] = useState<string | null>(null);
   const date = picked ?? today;
   const [cause, setCause] = useState('');
@@ -200,7 +200,7 @@ export default function UpdatePatientStatusWorkspace({
     // the death last, so that a death is never on the person without its cause recorded.
     let enrolmentEnded = enrolmentSaved;
     try {
-      // Read again, so that a day shown as today and saved after the server's midnight is sent as that day.
+      // Read again, so today is sent at the time of saving and the save stops when the server cannot be read.
       const now = await readNow();
       if (enrolmentActive && !enrolmentSaved && mayEditPrograms) {
         await endEnrolment(enrolment!.uuid, chosen.uuid, date, enrolment!.dateEnrolled, now);
