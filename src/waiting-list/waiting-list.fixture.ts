@@ -1,6 +1,7 @@
 /** Rows shaped as the Procedural Waiting List report returns them. */
 export const waitingListRows = Array.from({ length: 30 }, (_, i) => ({
   rhd_id: `rhd${String(i + 1).padStart(5, '0')}`,
+  full_name: `Patient ${i + 1}`,
   sex: i % 2 ? 'M' : 'F',
   age_years: 10 + i,
   date_of_birth: i === 0 ? '2016-03-15' : null,
