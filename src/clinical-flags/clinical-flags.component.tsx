@@ -41,7 +41,6 @@ export default function ClinicalFlags({ patientUuid, patient }: { patientUuid: s
   const procedureLabels = {
     recent: { tone: 'green', label: t('proceduralRecentRecommendation', 'Procedural rec. < 12 months') },
     old: { tone: 'yellow', label: t('proceduralOldRecommendation', 'Procedural rec. > 12 months') },
-    none: { tone: 'red', label: t('noProceduralRecommendation', 'No procedural rec.') },
   } as const;
   return (
     <span className={pillsClassName}>
