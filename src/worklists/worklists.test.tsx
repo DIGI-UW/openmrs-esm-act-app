@@ -1,7 +1,7 @@
 import React from 'react';
 import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   type AssignedExtension,
@@ -12,6 +12,7 @@ import {
   navigate,
   openmrsFetch,
   useAssignedExtensions,
+  useDebounce,
   useSession,
 } from '@openmrs/esm-framework';
 import { homePrivilege, signInWith } from '../access/sign-in.test-helper';
@@ -112,7 +113,7 @@ function stateFor({ children }: { children?: unknown }, id: string) {
 describe('Worklists page', () => {
   const worklists = [{ id: 'act-worklist-due-for-prophylaxis' }, { id: 'act-worklist-lost-to-follow-up' }];
   const choices = () => vi.mocked(ExtensionSlot).mock.calls.find(([props]) => typeof props?.children === 'function')[0];
-  const shownList = () => vi.mocked(ExtensionSlot).mock.calls.find(([props]) => props?.select)[0];
+  const shownList = () => [...vi.mocked(ExtensionSlot).mock.calls].reverse().find(([props]) => props?.select)[0];
 
   beforeEach(async () => {
     window.history.replaceState(null, '', '/openmrs/spa/home/act-worklists');
@@ -145,6 +146,30 @@ describe('Worklists page', () => {
     expect(shownList().select(worklists as Array<AssignedExtension>)).toEqual([worklists[1]]);
     stateFor(choices(), 'act-worklist-due-for-prophylaxis').onSelect();
     await waitFor(() => expect(window.location.search).toBe('?list=act-worklist-due-for-prophylaxis'));
+  });
+
+  it('keeps the worklist chosen when the list it opens writes its own filters to the URL first', async () => {
+    const { useDebounce: realUseDebounce } =
+      await vi.importActual<typeof import('@openmrs/esm-react-utils')>('@openmrs/esm-react-utils');
+    vi.mocked(useDebounce).mockImplementation(realUseDebounce);
+    vi.useFakeTimers();
+    try {
+      render(<Worklists />);
+      const { onSelect } = stateFor(choices(), 'act-worklist-lost-to-follow-up');
+      act(() => onSelect());
+
+      // The list's filters write the URL at once, and single-spa reroutes with a popstate.
+      act(() => {
+        window.history.replaceState(null, '', '/openmrs/spa/home/act-worklists?cardiac=Gulu+RRH');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      act(() => vi.advanceTimersByTime(300));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(shownList().select(worklists as Array<AssignedExtension>)).toEqual([worklists[1]]);
+    expect(window.location.search).toBe('?cardiac=Gulu+RRH&list=act-worklist-lost-to-follow-up');
   });
 
   it('says so when no worklist is assigned to the slot', () => {

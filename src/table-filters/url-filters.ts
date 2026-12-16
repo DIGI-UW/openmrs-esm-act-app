@@ -9,6 +9,12 @@ function fromUrl<K extends string>(keys: ReadonlyArray<K>) {
   return Object.fromEntries(keys.map((key) => [key, params.get(key) ?? ''])) as Record<K, string>;
 }
 
+/** The keys' values in this query, absent ones as null so that a filter written empty differs from none. */
+const keyValues = (keys: ReadonlyArray<string>, search: string) => {
+  const params = new URLSearchParams(search);
+  return JSON.stringify(keys.map((key) => params.get(key)));
+};
+
 const urlHasNone = (keys: ReadonlyArray<string>) => {
   const params = new URLSearchParams(window.location.search);
   return keys.every((key) => !params.has(key));
@@ -44,6 +50,8 @@ export function useUrlFilters<K extends string>(keys: ReadonlyArray<K>, defaults
   // A ref, not state: applying the defaults must not rerun the URL write.
   const awaitingDefaults = useRef(!ready && urlHasNone(keys));
   const defaultedKeys = ready ? (Object.keys(defaults) as Array<K>) : [];
+  // The keys' values in the URL as this hook last read or wrote them.
+  const synced = useRef(keyValues(keys, window.location.search));
 
   // The URL follows the filters a moment after typing stops, as each write reroutes every single-spa app.
   const settled = useDebounce(filters);
@@ -54,6 +62,8 @@ export function useUrlFilters<K extends string>(keys: ReadonlyArray<K>, defaults
       return;
     }
     const url = urlWithFilters(keys, settled, defaultedKeys);
+    // Set before the write, so the popstate single-spa fires for it finds these keys already synced.
+    synced.current = keyValues(keys, url.split('?')[1] ?? '');
     if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, '', url);
     }
@@ -72,12 +82,18 @@ export function useUrlFilters<K extends string>(keys: ReadonlyArray<K>, defaults
 
   // Following the screen's nav link again resets its URL, and with it the filters.
   useEffect(() => {
-    // Other apps' URL changes reach here too; filters that are unchanged keep the page where it is.
-    const reread = () =>
+    // Writes by this hook or others leave these keys as synced; skipping them keeps an unwritten pick.
+    const reread = () => {
+      const values = keyValues(keys, window.location.search);
+      if (values === synced.current) {
+        return;
+      }
+      synced.current = values;
       setFilters((current) => {
         const next = urlHasNone(keys) ? withDefaults(fromUrl(keys)) : fromUrl(keys);
         return keys.every((key) => current[key] === next[key]) ? current : next;
       });
+    };
     window.addEventListener('popstate', reread);
     return () => window.removeEventListener('popstate', reread);
     // withDefaults is rebuilt each render; ready says when it changes.
