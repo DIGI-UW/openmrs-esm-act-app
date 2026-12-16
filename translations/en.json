@@ -573,7 +573,6 @@
   "noPatientWithActId": "No patient with ACT ID {{actId}}.",
   "noPrescription": "No prescription",
   "noPrescriptionHistory": "There is no prescription history to display",
-  "noProceduralRecommendation": "No procedural rec.",
   "noProphylaxisPrescription": "No prophylaxis prescription",
   "noReads": "There are no reads to display",
   "noRegistryMatches": "No patients to display",
