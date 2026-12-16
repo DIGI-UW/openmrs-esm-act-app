@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { signInWith } from '../access/sign-in.test-helper';
-import { columnHeaders } from '../column-headers.test-helper';
+import { columnHeaders, sortedColumns } from '../column-headers.test-helper';
 import { actIdIn } from '../patient-cell/patient-cell.test-helper';
 import { layouts, setLayout, tableSkeleton } from '../table-skeleton.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
@@ -80,12 +80,16 @@ describe('Procedural waiting list', () => {
 
       await sortBy('Age');
       expect(shownIds()).toEqual(['b', 'c', 'a']);
+      expect(sortedColumns()).toEqual([['Age', 'ascending']]);
       await sortBy('Age');
       expect(shownIds()).toEqual(['a', 'c', 'b']);
+      expect(sortedColumns()).toEqual([['Age', 'descending']]);
       await sortBy('Age');
       expect(shownIds()).toEqual(ranked);
+      expect(sortedColumns()).toEqual([]);
       await sortBy('Date of birth');
       expect(shownIds()).toEqual(['c', 'a', 'b']);
+      expect(sortedColumns()).toEqual([['Date of birth', 'ascending']]);
     });
 
     it('sorts by days pending, the most pending last when ascending', async () => {

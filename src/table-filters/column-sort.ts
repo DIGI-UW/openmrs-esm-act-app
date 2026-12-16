@@ -38,9 +38,11 @@ export function sortHeaderProps<K extends string>(
   key: K,
   onSort: (sort: ColumnSort<K> | null) => void,
 ) {
+  const sorted = sort?.key === key;
   return {
     isSortable: true,
-    sortDirection: sort?.key === key ? sort.direction : ('NONE' as const),
+    isSortHeader: sorted,
+    sortDirection: sorted ? sort.direction : ('NONE' as const),
     onClick: () => onSort(nextSort(sort, key)),
   };
 }

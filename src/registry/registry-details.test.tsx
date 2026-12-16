@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { signInWith } from '../access/sign-in.test-helper';
+import { sortedColumns } from '../column-headers.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { registryRows } from './registry.fixture';
 import Registry from './registry.component';
@@ -125,12 +126,16 @@ describe('Registry details, markers, sorting and search', () => {
     reports([registryRows[2], registryRows[0], registryRows[1]]);
     render(<Registry />);
 
+    expect(sortedColumns()).toEqual([]);
     await sortBy('Patient');
     expect(shownNames()).toEqual(['Patient 1', 'Patient 2', 'Patient 3']);
+    expect(sortedColumns()).toEqual([['Patient', 'ascending']]);
     await sortBy('Patient');
     expect(shownNames()).toEqual(['Patient 3', 'Patient 2', 'Patient 1']);
+    expect(sortedColumns()).toEqual([['Patient', 'descending']]);
     await sortBy('Patient');
     expect(shownNames()).toEqual(['Patient 3', 'Patient 1', 'Patient 2']);
+    expect(sortedColumns()).toEqual([]);
   });
 
   it('sorts by age, with a patient of unknown age last', async () => {

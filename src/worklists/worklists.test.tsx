@@ -16,6 +16,7 @@ import {
   useSession,
 } from '@openmrs/esm-framework';
 import { homePrivilege, signInWith } from '../access/sign-in.test-helper';
+import { sortedColumns } from '../column-headers.test-helper';
 import WorklistTiles from '../act-home/worklist-tiles.component';
 import { type Config, configSchema } from '../config-schema';
 import { useDueList } from '../due-for-prophylaxis/due-for-prophylaxis.resource';
@@ -335,12 +336,22 @@ describe('A worklist table', () => {
     reports({ registry: [onList(2), onList(3), onList(1)] });
     render(<FlagWorklist {...list} />);
 
+    expect(sortedColumns()).toEqual([]);
     await sortBy('Patient');
     expect(patients()).toEqual(['Patient 1', 'Patient 2', 'Patient 3']);
+    expect(sortedColumns()).toEqual([['Patient', 'ascending']]);
+    expect(screen.getByRole('button', { name: /^Patient/ })).toHaveAccessibleDescription(
+      'Click to sort rows by Patient header in descending order',
+    );
     await sortBy('Patient');
     expect(patients()).toEqual(['Patient 3', 'Patient 2', 'Patient 1']);
+    expect(sortedColumns()).toEqual([['Patient', 'descending']]);
+    expect(screen.getByRole('button', { name: /^Patient/ })).toHaveAccessibleDescription(
+      'Click to unsort rows by Patient header',
+    );
     await sortBy('Patient');
     expect(patients()).toEqual(['Patient 2', 'Patient 3', 'Patient 1']);
+    expect(sortedColumns()).toEqual([]);
   });
 
   it.each([
