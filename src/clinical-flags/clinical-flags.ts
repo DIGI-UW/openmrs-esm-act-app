@@ -12,6 +12,9 @@ const uuidOf = (value: unknown) =>
 /** The calendar day of an OpenMRS timestamp as the server wrote it, as the reports' DATE() reads it. */
 const serverDay = (timestamp: string) => timestamp.slice(0, 10);
 
+/** Procedure Type None: the consultation records that no intervention is recommended. */
+const NONE = '1107AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
 /** A procedure recorded on Procedures and Outcomes: what was done, by answer uuid, and on which day. */
 export interface DoneProcedure {
   procedure: string;
@@ -38,8 +41,8 @@ export function doneProcedures(
 }
 
 /**
- * The procedures a consultation recommends and has not completed, by answer uuid: completed when the procedure is
- * recorded on Procedures and Outcomes on or after the consultation's day (AR-162).
+ * The procedures a consultation recommends and has not completed, by answer uuid, other than under Procedure Type
+ * None: completed when the procedure is recorded on Procedures and Outcomes on or after the consultation's day (AR-162).
  */
 function openProcedures(
   encounter: ChartEncounter,
@@ -48,18 +51,19 @@ function openProcedures(
 ) {
   const day = serverDay(encounter.encounterDatetime);
   return answersIn(encounter.obs, concepts.recommendation)
+    .filter((group) => uuidOf(answersIn(group.groupMembers, concepts.procedureType)[0]?.value) !== NONE)
     .map((group) => uuidOf(answersIn(group.groupMembers, concepts.recommendation)[0]?.value))
     .filter(Boolean)
     .filter((procedure) => !done.some((one) => one.procedure === procedure && one.day >= day));
 }
 
-export type ProcedureStatus = 'recent' | 'old' | 'none';
+export type ProcedureStatus = 'recent' | 'old';
 
 /**
- * The prototype's procedural recommendation flag, from the consultations newest first: none when the latest records
- * no open recommendation; otherwise recent or old by when it was first recommended, the oldest consultation in the
- * unbroken run back from the latest that still recommends one of its procedures, under or over 12 months ago. Null
- * for a patient with no consultation.
+ * The prototype's procedural recommendation flag, from the consultations newest first: recent or old by when it was
+ * first recommended, the oldest consultation in the unbroken run back from the latest that still recommends one of its
+ * procedures, under or over 12 months ago. Null for a patient with no consultation, or whose latest consultation
+ * records no open recommendation (AR-261).
  */
 export function procedureStatus(
   consultations: Array<ChartEncounter>,
@@ -72,7 +76,7 @@ export function procedureStatus(
   }
   const open = new Set(openProcedures(consultations[0], concepts, done));
   if (!open.size) {
-    return 'none';
+    return null;
   }
   let first = consultations[0];
   for (const encounter of consultations.slice(1)) {
@@ -100,9 +104,6 @@ export function needsConfirmatoryEcho(patientInformation: Array<ChartEncounter>,
   );
   return !diagnosed;
 }
-
-/** Procedure Type None: the consultation records that no intervention is recommended. */
-const NONE = '1107AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 /** One recommendation on the latest consultation, as the patient summary lists it (AR-191). */
 export interface ProceduralRecommendation {
