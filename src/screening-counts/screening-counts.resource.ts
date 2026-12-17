@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import useSWR, { type ScopedMutator } from 'swr';
 import { formatDate, getCoreTranslation, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { followServerToday } from '../reports/follow-server-today';
 
 export const settings = ['school', 'community', 'facility'] as const;
 export const metrics = ['screened', 'children', 'adolescents', 'adults', 'females', 'positive'] as const;
@@ -128,7 +129,7 @@ export function useScreeningSummary(params: { clinics: Array<string>; startMonth
   const { data, error, isLoading, mutate } = useSWR<ScreeningSummary, Error>(
     url,
     async (key: string) => (await openmrsFetch<ScreeningSummary>(key)).data,
-    { shouldRetryOnError: false },
+    { shouldRetryOnError: false, ...(params && !params.endMonth && followServerToday) },
   );
   return { summary: data, error, isLoading, mutate };
 }

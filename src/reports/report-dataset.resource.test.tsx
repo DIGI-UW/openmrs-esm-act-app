@@ -81,6 +81,32 @@ describe('useReportDataset', () => {
     await waitFor(() => expect(result.current.endDate).toBe('2026-12-18'));
   });
 
+  it("asks again for a report left to the server's today when the page is shown again, though the framework does not", async () => {
+    let day = '2026-12-17';
+    respond(() => ({
+      ...evaluated(rows),
+      context: { parameterValues: { endDate: `${day}T00:00:00.000+1400` }, contextValues: {} },
+    }));
+    // As the framework configures SWR for every module.
+    const framework = { provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false };
+    const { result } = renderHook(
+      () => [useReportDataset(waitingListUuid), useReportDataset(waitingListUuid, { endDate: '2026-12-01' })],
+      { wrapper: ({ children }) => <SWRConfig value={framework}>{children}</SWRConfig> },
+    );
+    await waitFor(() => expect(result.current[0].endDate).toBe('2026-12-17'));
+    await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
+
+    day = '2026-12-18';
+    // SWR waits out the throttle from the mount before a focus counts.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 6 * 60 * 1000);
+    window.dispatchEvent(new Event('focus'));
+
+    await waitFor(() => expect(result.current[0].endDate).toBe('2026-12-18'));
+    vi.useRealTimers();
+    expect(mockOpenmrsFetch.mock.calls.filter(([url]) => url.includes('endDate=2026-12-01'))).toHaveLength(1);
+  });
+
   it('finds a report by its exact name among the reports whose names contain it', async () => {
     respond((url) =>
       url.includes('/reportDefinition')

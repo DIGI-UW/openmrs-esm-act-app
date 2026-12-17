@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 import { limitRows, useClinicLimit } from '../clinic-limit';
 import { isUuid } from '../uuid';
+import { followServerToday } from './follow-server-today';
 
 export interface ReportColumn {
   name: string;
@@ -80,7 +81,7 @@ export function useReportDataset(
     reportUuidOrName ? ['rhd-report-dataset', reportUuidOrName, params] : null,
     () => evaluateReport(reportUuidOrName, params),
     // The last answer's days and rows stay while the next loads, so a label never goes blank or falls back to the browser.
-    { shouldRetryOnError: false, keepPreviousData: true },
+    { shouldRetryOnError: false, keepPreviousData: true, ...(!params.endDate && followServerToday) },
   );
 
   const limit = useClinicLimit();

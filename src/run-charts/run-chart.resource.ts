@@ -1,5 +1,6 @@
 import useSWR from 'swr';
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { followServerToday } from '../reports/follow-server-today';
 import { type RunChartPeriod } from './run-chart-metrics';
 import { type RunChartPoint } from './run-chart-stats';
 
@@ -55,7 +56,7 @@ export function useRunChart(params: RunChartParams | null) {
       const { data } = await openmrsFetch<RunChart>(url);
       return data;
     },
-    { shouldRetryOnError: false },
+    { shouldRetryOnError: false, ...(params && !params.endDate && followServerToday) },
   );
   const series = params ? data?.metrics?.[params.metric] : undefined;
   return {
