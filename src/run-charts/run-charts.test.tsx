@@ -1,7 +1,7 @@
 import React from 'react';
 import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LineChart } from '@carbon/charts-react';
 import { signInWith } from '../access/sign-in.test-helper';
@@ -47,8 +47,6 @@ const lastChartProps = () =>
     options: Record<string, any>;
   };
 const limitTo = (limit: ClinicLimit) => vi.mocked(useClinicLimit).mockReturnValue(limit);
-// The server a day ahead of the browser, so its today is never the browser's.
-const serverDay = dayjs().add(1, 'day');
 
 describe('RunCharts', () => {
   beforeEach(async () => {
@@ -62,84 +60,17 @@ describe('RunCharts', () => {
     window.history.replaceState({}, '', '/home/act-run-charts');
   });
 
-  it("shows the range ACT Core charted when none is picked, and keeps the browser's dates out of the URL", async () => {
-    vi.mocked(useRunChart).mockImplementation(
-      (params) => ({ ...answer(params ? series(60, 70, 80) : []), endDate: serverDay.format('YYYY-MM-DD') }) as never,
-    );
-    render(<RunCharts />);
-
-    expect(screen.getByLabelText('From')).toHaveValue(serverDay.subtract(12, 'month').format('DD/MM/YYYY'));
-    expect(screen.getByLabelText('To')).toHaveValue(serverDay.format('DD/MM/YYYY'));
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(window.location.search).not.toMatch(/from=|to=/);
-  });
-
-  it("keeps the server's today in the pickers while another clinic's chart loads", async () => {
-    vi.mocked(useRunChart).mockImplementation((params) =>
-      params?.clinic
-        ? ({ ...answer([]), isLoading: true } as never)
-        : ({ ...answer(series(60, 70, 80)), endDate: serverDay.format('YYYY-MM-DD') } as never),
-    );
-    render(<RunCharts />);
-    expect(screen.getByLabelText('To')).toHaveValue(serverDay.format('DD/MM/YYYY'));
-
-    await userEvent.selectOptions(screen.getByLabelText('Clinic'), 'lira-uuid');
-
-    expect(screen.getByLabelText('To')).toHaveValue(serverDay.format('DD/MM/YYYY'));
-    expect(screen.getByLabelText('From')).toHaveValue(serverDay.subtract(12, 'month').format('DD/MM/YYYY'));
-  });
-
-  it("says a start picked alone after the server's today is after the end, and asks for nothing", async () => {
-    vi.mocked(useRunChart).mockImplementation(
-      (params) => ({ ...answer(params ? series(60, 70, 80) : []), endDate: serverDay.format('YYYY-MM-DD') }) as never,
-    );
-    render(<RunCharts />);
-    const asked = asks().length;
-
-    act(() => {
-      window.history.replaceState({}, '', `/home/act-run-charts?from=${serverDay.add(5, 'day').format('YYYY-MM-DD')}`);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
-
-    expect(screen.getByText('The end is before the start')).toBeInTheDocument();
-    expect(
-      asks()
-        .slice(asked)
-        .every((params) => params === null),
-    ).toBe(true);
-  });
-
-  it("takes no picked end for the server's today once the range is reset", async () => {
-    window.history.replaceState({}, '', '/home/act-run-charts?from=2025-03-31&to=2026-03-31');
-    vi.mocked(useRunChart).mockImplementation((params) =>
-      params?.endDate
-        ? ({ ...answer(series(60, 70, 80)), startDate: params.startDate, endDate: params.endDate } as never)
-        : ({ ...answer([]), isLoading: true } as never),
-    );
-    render(<RunCharts />);
-    expect(screen.getByLabelText('To')).toHaveValue('31/03/2026');
-
-    act(() => {
-      window.history.replaceState({}, '', '/home/act-run-charts');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
-
-    expect(screen.getByLabelText('To')).toHaveValue(dayjs().format('DD/MM/YYYY'));
-  });
-
-  it('asks ACT Core for a range picked from its start alone, whatever the browser calls today', () => {
-    window.history.replaceState({}, '', `/home/act-run-charts?from=${dayjs().add(1, 'day').format('YYYY-MM-DD')}`);
-    render(<RunCharts />);
-
-    expect(asks().at(-1)).toMatchObject({ startDate: dayjs().add(1, 'day').format('YYYY-MM-DD') });
-    expect(asks().at(-1)).not.toHaveProperty('endDate');
-  });
-
   it('opens on a chosen metric, in weeks, over the last 12 months, for every clinic', () => {
     render(<RunCharts />);
 
     const [first] = asks();
-    expect(first).toEqual({ metric: 'active_registrants_seen_last_7_months', clinic: null, points: 'week' });
+    expect(first).toEqual({
+      metric: 'active_registrants_seen_last_7_months',
+      clinic: null,
+      startDate: dayjs().subtract(12, 'month').format('YYYY-MM-DD'),
+      endDate: dayjs().format('YYYY-MM-DD'),
+      points: 'week',
+    });
     expect(screen.getByRole('heading', { name: /Retained in care.*All clinics/ })).toBeInTheDocument();
     expect((screen.getByLabelText('Metric') as HTMLSelectElement).value).toBe('active_registrants_seen_last_7_months');
   });

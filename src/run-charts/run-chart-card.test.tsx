@@ -30,8 +30,7 @@ const point = (index: number, value: number | null): RunChartPoint => ({
   count: value,
   total: 100,
 });
-// The Dashboard's as-of for today: no date, so ACT Core charts the 12 months to the server's today.
-const asOfToday = '';
+const today = dayjs().format('YYYY-MM-DD');
 const answer = (points: Array<RunChartPoint>, median: number | null = null) => ({
   points,
   median,
@@ -55,12 +54,14 @@ describe('RunChartCard', () => {
     window.getOpenmrsSpaBase = () => '/openmrs/spa/';
   });
 
-  it("charts retained in care in weeks over the 12 months to the server's today, for every clinic when none is chosen", () => {
-    render(<RunChartCard scope={{}} asOf={asOfToday} />);
+  it('charts retained in care in weeks over the last 12 months, for every clinic when none is chosen', () => {
+    render(<RunChartCard scope={{}} asOf={today} />);
 
     expect(asks()[0]).toEqual({
       metric: 'active_registrants_seen_last_7_months',
       clinic: null,
+      startDate: dayjs().subtract(12, 'month').format('YYYY-MM-DD'),
+      endDate: dayjs().format('YYYY-MM-DD'),
       points: 'week',
     });
     expect(screen.getByRole('heading', { name: 'Run charts', level: 2 })).toBeInTheDocument();
@@ -70,7 +71,7 @@ describe('RunChartCard', () => {
 
   it('never calls a chosen clinic All clinics while the clinic list loads', () => {
     vi.mocked(useClinics).mockReturnValue([]);
-    render(<RunChartCard scope={{ primaryCareClinic: ACIMI.uuid }} asOf={asOfToday} />);
+    render(<RunChartCard scope={{ primaryCareClinic: ACIMI.uuid }} asOf={today} />);
 
     expect(screen.getByRole('heading', { name: /Retained in care.*, acimi-uuid$/ })).toBeInTheDocument();
   });
@@ -79,13 +80,13 @@ describe('RunChartCard', () => {
     vi.mocked(useRunChart).mockImplementation(
       (params) => answer(params ? Array.from({ length: 10 }, (_, index) => point(index, 60 + index)) : [], 64) as never,
     );
-    render(<RunChartCard scope={{}} asOf={asOfToday} />);
+    render(<RunChartCard scope={{}} asOf={today} />);
 
     expect(screen.getAllByText('Median 64').length).toBeGreaterThan(0);
   });
 
   it('shows the latest value with the figures behind it, and no median before there is one', () => {
-    render(<RunChartCard scope={{}} asOf={asOfToday} />);
+    render(<RunChartCard scope={{}} asOf={today} />);
 
     expect(screen.getByTestId('run-chart-latest')).toHaveTextContent('82% · 82 of 100');
     expect(screen.queryByText(/^Median/)).not.toBeInTheDocument();
@@ -102,19 +103,8 @@ describe('RunChartCard', () => {
     );
   });
 
-  it("treats the browser's today as a past day when picked, since the Dashboard clears the server's today", () => {
-    const browserToday = dayjs().format('YYYY-MM-DD');
-    render(<RunChartCard scope={{}} asOf={browserToday} />);
-
-    expect(screen.getByTestId('run-chart-card-range')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open run charts/ })).toHaveAttribute(
-      'href',
-      expect.stringContaining(`to=${browserToday}`),
-    );
-  });
-
   it('says nothing about the range, and links without one, when the figures are as of today', () => {
-    render(<RunChartCard scope={{}} asOf={asOfToday} />);
+    render(<RunChartCard scope={{}} asOf={today} />);
 
     expect(screen.queryByTestId('run-chart-card-range')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open run charts/ })).toHaveAttribute(
@@ -124,7 +114,7 @@ describe('RunChartCard', () => {
   });
 
   it('names the clinic charted, the primary care clinic when both are chosen, and links to the page for it', () => {
-    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid, primaryCareClinic: ACIMI.uuid }} asOf={asOfToday} />);
+    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid, primaryCareClinic: ACIMI.uuid }} asOf={today} />);
 
     expect(asks()[0]?.clinic).toBe(ACIMI.uuid);
     expect(screen.getByRole('heading', { name: /Retained in care.*Acimi HCIII/ })).toBeInTheDocument();
@@ -137,32 +127,32 @@ describe('RunChartCard', () => {
   });
 
   it('says nothing about scope when one clinic or none is chosen', () => {
-    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid }} asOf={asOfToday} />);
+    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid }} asOf={today} />);
     expect(screen.queryByTestId('run-chart-card-scope')).not.toBeInTheDocument();
   });
 
   it('charts the cardiac clinic when only it is chosen', () => {
-    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid }} asOf={asOfToday} />);
+    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid }} asOf={today} />);
 
     expect(asks()[0]?.clinic).toBe(GULU.uuid);
   });
 
   it('holds a limited administrator to their own clinic, never every clinic, and asks for nothing while it is read', () => {
     limitTo({ status: 'pending' });
-    const { unmount } = render(<RunChartCard scope={{}} asOf={asOfToday} />);
+    const { unmount } = render(<RunChartCard scope={{}} asOf={today} />);
     expect(asks().every((params) => params === null)).toBe(true);
     unmount();
 
     vi.mocked(useRunChart).mockClear();
     limitTo({ status: 'ready', uuids: [ACIMI.uuid], names: [ACIMI.display] });
-    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid }} asOf={asOfToday} />);
+    render(<RunChartCard scope={{ cardiacClinic: GULU.uuid }} asOf={today} />);
 
     expect(asks().every((params) => params?.clinic === ACIMI.uuid)).toBe(true);
   });
 
   it('says a limited administrator with no clinic has none to chart', () => {
     limitTo({ status: 'ready', uuids: [], names: [] });
-    render(<RunChartCard scope={{}} asOf={asOfToday} />);
+    render(<RunChartCard scope={{}} asOf={today} />);
 
     expect(screen.getByText('No clinic on your account to chart')).toBeInTheDocument();
     expect(asks().every((params) => params === null)).toBe(true);
@@ -170,7 +160,7 @@ describe('RunChartCard', () => {
 
   it('says one point has a value instead of a chart before there is a second, and describes the points', () => {
     vi.mocked(useRunChart).mockImplementation((params) => answer(params ? [point(0, 57)] : []) as never);
-    render(<RunChartCard scope={{}} asOf={asOfToday} />);
+    render(<RunChartCard scope={{}} asOf={today} />);
 
     expect(screen.getByText('One point has a value in this range')).toBeInTheDocument();
     expect(screen.getByText(/Latest, .*: 57% · 57 of 100/)).toBeInTheDocument();
@@ -186,7 +176,7 @@ describe('RunChartCard', () => {
     vi.mocked(useRunChart).mockImplementation(
       (params) => ({ ...answer([]), error: params ? new Error('refused') : undefined, mutate }) as never,
     );
-    render(<RunChartCard scope={{}} asOf={asOfToday} />);
+    render(<RunChartCard scope={{}} asOf={today} />);
 
     expect(screen.getByText('Could not load the run chart')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));

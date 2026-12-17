@@ -7,6 +7,7 @@ import { type Config } from '../config-schema';
 import { useCountParams } from '../dashboard/dashboard-figure';
 import { useProgrammeScope } from '../programme-report/programme-scope';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { useReportDate } from '../reports/report-date';
 import { useSessionClinicScope } from '../session-clinic';
 import { ActHomeCard } from './act-home-card.component';
 import { cascadeSteps } from './care-cascade-steps';
@@ -29,14 +30,16 @@ export function CareCascadeCard({
 }) {
   const { t } = useTranslation();
   const { careCascade } = useConfig<Config>();
+  const today = useMemo(() => dayjs().startOf('day'), []);
+  const reportDate = useReportDate();
   const { cardiacClinic, primaryCareClinic } = scope ?? {};
-  // Sends no endDate, so the report counts to the server's today rather than the browser's.
   const params = useMemo(
     () => ({
+      endDate: reportDate(),
       ...(cardiacClinic && { cardiacClinic }),
       ...(primaryCareClinic && { primaryCareClinic }),
     }),
-    [cardiacClinic, primaryCareClinic],
+    [reportDate, cardiacClinic, primaryCareClinic],
   );
   const { counted, countParams, pending } = useCountParams(params);
   const report = useReportDataset(scope && counted ? careCascade.report : null, countParams);
@@ -88,7 +91,7 @@ export function CareCascadeCard({
           </div>
           <p className={styles.asOf}>
             {t('cascadeReportDate', 'Report date: {{date}}', {
-              date: formatDate(dayjs(report.today).toDate(), { time: false, noToday: true }),
+              date: formatDate(today.toDate(), { time: false, noToday: true }),
             })}
           </p>
         </>

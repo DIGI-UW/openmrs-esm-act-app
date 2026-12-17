@@ -2,13 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@carbon/react';
-import { DownloadIcon, launchWorkspace2, showSnackbar, UserHasAccess } from '@openmrs/esm-framework';
+import { DownloadIcon, formatDate, launchWorkspace2, showSnackbar, UserHasAccess } from '@openmrs/esm-framework';
 import { PRIVILEGE_EXPORT_LISTS } from '../constants';
 import { recordDownload } from '../logs/logs.resource';
 import { restErrorMessage } from '../rest-error-message';
 import { downloadCsv } from '../table-filters/csv';
 import { type CountRow } from './dashboard-csv';
-import { asOfLabel } from './dashboard-figure';
 import {
   downloadBlob,
   type ExportChoice,
@@ -71,7 +70,7 @@ export function DashboardExportButton({
   const names = useSectionNames();
   const [busy, setBusy] = useState(false);
   const today = dayjs().format('YYYY-MM-DD');
-  const summary = `${clinics} · ${t('figuresAsOfDate', 'figures as of {{date}}', { date: asOfLabel(asOf) })}`;
+  const summary = `${clinics} · ${t('figuresAsOfDate', 'figures as of {{date}}', { date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }) })}`;
   const csvHeaders = [
     t('csvSection', 'Section'),
     t('csvGroup', 'Group'),

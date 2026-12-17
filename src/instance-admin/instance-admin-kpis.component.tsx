@@ -5,6 +5,7 @@ import { useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { type Figure, FigureTiles } from '../figure-tiles/figure-tiles.component';
 import { useReportDataset, type ReportRow } from '../reports/report-dataset.resource';
+import { useReportDate } from '../reports/report-date';
 
 const sum = (reportRows: Array<ReportRow>, column: string) =>
   reportRows.reduce((total, row) => total + Number(row[column] ?? 0), 0);
@@ -28,9 +29,6 @@ export function dataCompleteness(row: ReportRow | undefined) {
   return Math.round((100 * complete) / active);
 }
 
-// Sends no dates, so the KPI report counts the seven days to the server's today.
-const lastSevenDays = {};
-
 /**
  * Four at-a-glance tiles, from the programme report for the month and the KPI report for the last seven days. Both
  * return counts only, so the page downloads no patient rows.
@@ -47,8 +45,10 @@ export function InstanceAdminKpis() {
     }),
     [],
   );
+  const reportDate = useReportDate();
+  const week = useMemo(() => ({ startDate: reportDate(undefined, [6, 'day']), endDate: reportDate() }), [reportDate]);
   const programme = useReportDataset(programmeReport.report, month);
-  const counts = useReportDataset(instanceAdminKpis.report, lastSevenDays);
+  const counts = useReportDataset(instanceAdminKpis.report, week);
   const row = counts.rows[0];
   const entered = count(row, 'encounters');
   const completeness = dataCompleteness(row);

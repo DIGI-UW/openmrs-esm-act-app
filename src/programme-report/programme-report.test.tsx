@@ -160,6 +160,7 @@ describe('Reports', () => {
     ]);
     expect(screen.getByRole('heading', { name: 'Care cascade' })).toBeInTheDocument();
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
+      endDate: dayjs().format(),
       primaryCareClinic: 'session-location',
     });
   });
@@ -171,6 +172,7 @@ describe('Reports', () => {
     await screen.findAllByTestId('cascade-step');
 
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
+      endDate: dayjs().format(),
       cardiacClinic: 'session-location',
     });
     expect(screen.queryByRole('link', { name: /Report/ })).not.toBeInTheDocument();
@@ -261,6 +263,7 @@ describe('Reports', () => {
 
       await screen.findAllByTestId('cascade-step');
       expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
+        endDate: dayjs().format(),
         ...scope,
         clinics: uuids.join(','),
       });
@@ -282,13 +285,13 @@ describe('Reports', () => {
     expect(reportCalls(cascadeUuid())).toHaveLength(0);
   });
 
-  it("sends the care cascade no clinic and no date for a user who is not limited, so it counts to the server's today", async () => {
+  it('sends the care cascade only the date for a user who is not limited', async () => {
     await atLocation(['Visit Location']);
 
     renderPage();
 
     await screen.findAllByTestId('cascade-step');
-    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({});
+    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({ endDate: dayjs().format() });
   });
 
   it("counts the care cascade over a limited administrator's clinics at the clinics they choose", async () => {
@@ -301,6 +304,7 @@ describe('Reports', () => {
 
     await waitFor(() => expect(reportCalls(cascadeUuid()).at(-1)[1]).toHaveProperty('primaryCareClinic', 'acimi'));
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
+      endDate: dayjs().format(),
       cardiacClinic: 'session-location',
       primaryCareClinic: 'acimi',
       clinics: 'acimi',
@@ -383,20 +387,6 @@ describe('Reports', () => {
     expect(start.date()).toBe(1);
     expect(start.month() % 3).toBe(0);
     expect(dayjs(lastParams().endDate).diff(start, 'month')).toBe(2);
-  });
-
-  it("offers the server's month as the newest period once the report gives its today, on a browser still in the month before", async () => {
-    vi.useFakeTimers({ now: new Date('2026-12-31T20:00:00Z'), toFake: ['Date'] });
-    dataset({ today: '2027-01-01' });
-    await atLocation(['RHD Tertiary']);
-    renderPage();
-
-    await waitFor(() => expect(lastParams()).toMatchObject({ startDate: '2027-01-01', endDate: '2027-01-31' }));
-    const months = screen.getByRole('combobox', { name: 'Period' });
-    expect(within(months).getAllByRole('option')[1]).toHaveValue('2026-12-01');
-
-    await userEvent.click(screen.getByRole('tab', { name: 'Quarter' }));
-    expect(lastParams()).toMatchObject({ startDate: '2027-01-01', endDate: '2027-03-31' });
   });
 
   it('says so when the report cannot be loaded', async () => {

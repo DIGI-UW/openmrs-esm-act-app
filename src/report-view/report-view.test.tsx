@@ -122,51 +122,46 @@ describe('ReportView', () => {
     expect(screen.getByText('Could not load the report')).toBeInTheDocument();
   });
 
-  it("sends no dates by default, and shows the twelve months to the server's today once the report gives it", async () => {
-    const serverToday = dayjs().add(1, 'day').format('YYYY-MM-DD');
-    const yearBack = dayjs(serverToday).subtract(12, 'month').format('YYYY-MM-DD');
-    dataset({ today: serverToday });
+  it("asks the dataset for the twelve months to now by default, as moments with the browser's offset", () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T20:30:00Z') });
     render(<ReportView />);
+    vi.useRealTimers();
 
-    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({});
-    await vi.waitFor(() => expect(screen.getByLabelText('To')).toHaveValue(dayjs(serverToday).format('DD/MM/YYYY')));
-    expect(screen.getByLabelText('From')).toHaveValue(dayjs(yearBack).format('DD/MM/YYYY'));
-    expect(csv.props).toMatchObject({ filters: { startDate: yearBack, endDate: serverToday } });
+    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({
+      startDate: '2025-12-16T20:30:00+00:00',
+      endDate: '2026-12-16T20:30:00+00:00',
+    });
   });
 
-  it('asks the dataset for the plain YYYY-MM-DD dates picked', () => {
+  it('asks for the days picked as YYYY-MM-DD, and logs the CSV with days', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T20:30:00Z') });
     render(<ReportView />);
-    const end = dayjs().subtract(2, 'month').format('YYYY-MM-DD');
-    const start = dayjs().subtract(6, 'month').format('YYYY-MM-DD');
 
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: end } });
-    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({ endDate: end });
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: start } });
-    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({ startDate: start, endDate: end });
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-03-01' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-06-30' } });
+    vi.useRealTimers();
+
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({
+      startDate: '2026-03-01',
+      endDate: '2026-06-30',
+    });
+    expect(csv.props?.filters).toMatchObject({ startDate: '2026-03-01', endDate: '2026-06-30' });
   });
 
-  it("judges a picked start against the server's today, which may be after the browser's", () => {
-    const serverToday = dayjs().add(1, 'day').format('YYYY-MM-DD');
-    dataset({ today: serverToday });
+  it('logs the default range in the CSV as days, not moments', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T20:30:00Z') });
     render(<ReportView />);
+    vi.useRealTimers();
 
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: serverToday } });
-
-    expect(screen.queryByText('The end is before the start')).not.toBeInTheDocument();
-    expect(vi.mocked(useReportDataset).mock.calls.at(-1)).toEqual([visitsReport().report, { startDate: serverToday }]);
+    expect(csv.props?.filters).toMatchObject({ startDate: '2025-12-16', endDate: '2026-12-16' });
   });
 
   it('runs no report while the end is before the start, and says so', () => {
-    dataset({ today: dayjs().format('YYYY-MM-DD') });
     render(<ReportView />);
+    vi.mocked(useReportDataset).mockClear();
 
     fireEvent.change(screen.getByLabelText('To'), {
       target: { value: dayjs().subtract(2, 'year').format('YYYY-MM-DD') },
-    });
-    expect(screen.queryByText('The end is before the start')).not.toBeInTheDocument();
-    vi.mocked(useReportDataset).mockClear();
-    fireEvent.change(screen.getByLabelText('From'), {
-      target: { value: dayjs().subtract(1, 'year').format('YYYY-MM-DD') },
     });
 
     expect(screen.getByText('The end is before the start')).toBeInTheDocument();

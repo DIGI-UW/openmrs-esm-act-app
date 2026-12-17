@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,11 +16,10 @@ import {
 import { ArrowLeftIcon, CloseIcon, formatDate, getCoreTranslation, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
+import { useReportDate } from '../reports/report-date';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
 import { usePagedRows } from '../table-filters/paged-rows';
 import {
-  asOfLabel,
-  asOfParams,
   type Figure,
   figureNames,
   figureParams,
@@ -54,12 +53,10 @@ export function DashboardFigure({
   onFigure,
   onScope,
   onAsOf,
-  onServerToday,
   onBack,
 }: {
   figure: Figure;
   scope: Scope;
-  /** A picked day (YYYY-MM-DD), or '' for the server's today. */
   asOf: string;
   clinicNames: { cardiac?: string; primaryCare?: string };
   category?: string;
@@ -70,26 +67,22 @@ export function DashboardFigure({
   onFigure: (figure: Figure) => void;
   onScope: (scope: Scope) => void;
   onAsOf: (asOf: string) => void;
-  onServerToday: (serverToday: string) => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
   const { dashboard, careCascade } = useConfig<Config>();
+  const today = dayjs().format('YYYY-MM-DD');
   const filtered = Boolean(category) && takesCategory(figure);
+  const reportDate = useReportDate();
   const params = useMemo(
-    () => ({ ...asOfParams(asOf), ...scope, ...figureParams(figure), ...(filtered && { category }) }),
-    [asOf, scope, figure, filtered, category],
+    () => ({ endDate: reportDate(asOf), ...scope, ...figureParams(figure), ...(filtered && { category }) }),
+    [reportDate, asOf, scope, figure, filtered, category],
   );
   const { counted, countParams, pending: limitPending } = useCountParams(params);
   const failed = Boolean(categoryFailed) && takesCategory(figure);
   // Until the answers load, a category the URL asks for cannot be told from one no answer names.
   const pending = limitPending || failed || (Boolean(categoryPending) && takesCategory(figure));
   const report = useReportDataset(counted && !pending ? patientsReport(dashboard, figure.figure) : null, countParams);
-  useEffect(() => {
-    if (report.today) {
-      onServerToday(report.today);
-    }
-  }, [report.today, onServerToday]);
   const { rows } = report;
   const { results, paginationProps } = usePagedRows(rows, params);
   const names = figureNames(t, figure, careCascade.steps);
@@ -170,14 +163,14 @@ export function DashboardFigure({
                 onScope(rest);
               },
             )}
-          {asOf &&
+          {asOf !== today &&
             chip(
               'asOf',
               t('asOfDate', 'As of {{date}}', {
-                date: asOfLabel(asOf),
+                date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }),
                 interpolation: { escapeValue: false },
               }),
-              () => onAsOf(''),
+              () => onAsOf(today),
             )}
         </div>
         {!report.error && !report.isLoading && !pending && (
@@ -186,7 +179,7 @@ export function DashboardFigure({
               name={`dashboard-${figure.figure}`}
               list={`dashboard:${figure.figure}`}
               identifiers
-              filters={countParams}
+              filters={{ ...countParams, endDate: asOf }}
               headers={headers}
               rows={() => rows.map((row) => cells(row))}
               disabled={!rows.length}

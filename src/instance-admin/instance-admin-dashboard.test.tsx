@@ -118,8 +118,11 @@ describe('InstanceAdminDashboard', () => {
     render(<InstanceAdminKpis />);
 
     expect(useReportDataset).toHaveBeenCalledWith(PROGRAMME, { startDate: '2026-09-01', endDate: '2026-09-30' });
-    // The last seven days to the server's today, which the report takes when no dates are sent.
-    expect(useReportDataset).toHaveBeenCalledWith(KPIS, {});
+    // The last seven days, today included.
+    expect(useReportDataset).toHaveBeenCalledWith(KPIS, {
+      startDate: '2026-09-22T10:00:00+00:00',
+      endDate: '2026-09-28T10:00:00+00:00',
+    });
     // Counts only: no patient list is downloaded for the figures.
     expect(vi.mocked(useReportDataset).mock.calls.map(([report]) => report)).toEqual([PROGRAMME, KPIS]);
     const kpis = screen.getAllByTestId('instance-admin-kpi');

@@ -1,7 +1,5 @@
 import { createContext, useMemo } from 'react';
-import dayjs from 'dayjs';
 import { type TFunction } from 'i18next';
-import { formatDate } from '@openmrs/esm-framework';
 import { useClinicLimit } from '../clinic-limit';
 import { type Config } from '../config-schema';
 import { waitlistName } from './dashboard-counts';
@@ -155,13 +153,6 @@ export function figureNames(t: TFunction, figure: Figure, cascadeSteps: Config['
       };
   }
 }
-
-/** { endDate } for a picked day; nothing for today, so the report uses the server's today. */
-export const asOfParams = (asOf: string): Record<string, string> => (asOf ? { endDate: asOf } : {});
-
-/** An as-of day for a label, or the word for today while no day is known. */
-export const asOfLabel = (asOf: string) =>
-  asOf ? formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }) : formatDate(new Date(), { time: false });
 
 /**
  * The count reports' parameters for the clinics a limited site administrator holds: theirs only, whichever clinic is

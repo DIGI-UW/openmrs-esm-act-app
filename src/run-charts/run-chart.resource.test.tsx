@@ -50,18 +50,6 @@ describe('useRunChart', () => {
     expect(result.current.median).toBe(9);
   });
 
-  it("leaves the range to ACT Core when none is given, which charts the year to the server's today", async () => {
-    vi.mocked(openmrsFetch).mockResolvedValue({ data: answer } as never);
-
-    const { result } = renderHook(() => useRunChart({ metric: 'active_registrants', clinic: null, points: 'week' }), {
-      wrapper,
-    });
-
-    await waitFor(() => expect(result.current.points).toHaveLength(1));
-    const url = new URL(String(vi.mocked(openmrsFetch).mock.calls[0][0]), 'http://x');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ points: 'week' });
-  });
-
   it('serves two metrics over one range from one request', async () => {
     vi.mocked(openmrsFetch).mockResolvedValue({ data: answer } as never);
 

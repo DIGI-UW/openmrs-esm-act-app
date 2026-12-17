@@ -99,8 +99,8 @@ describe('Registry', () => {
     expect(ageSex(/Patient 3\b/)).toBe('');
   });
 
-  it("evaluates the configured report over every enrolment up to the server's today, whatever the browser's day", () => {
-    vi.useFakeTimers({ now: new Date('2026-12-13T21:30:00Z') });
+  it("evaluates the configured report over every enrolment up to now, with the browser's offset", () => {
+    vi.useFakeTimers({ now: new Date(2026, 8, 29, 10) });
     dataset({ rows: registryRows });
 
     render(<Registry />);
@@ -108,6 +108,7 @@ describe('Registry', () => {
     vi.useRealTimers();
     expect(mockUseReportDataset).toHaveBeenLastCalledWith('f1a2b3c4-d5e6-7890-abcd-ef1234567890', {
       startDate: '1900-01-01',
+      endDate: '2026-09-29T10:00:00+00:00',
     });
   });
 
@@ -182,19 +183,16 @@ describe('Registry', () => {
     expect(screen.getByText('Could not load the registry')).toBeInTheDocument();
   });
 
-  it.each(layouts)(
-    'loads as a table skeleton of a page of large rows on $layout',
-    ({ layout, size }) => {
-      setLayout(layout);
-      dataset({ isLoading: true });
-      const { rerender } = render(<Registry />);
+  it.each(layouts)('loads as a table skeleton of a page of large rows on $layout', ({ layout, size }) => {
+    setLayout(layout);
+    dataset({ isLoading: true });
+    const { rerender } = render(<Registry />);
 
-      const { skeleton, rows, columns } = tableSkeleton();
-      expect({ rows, columns }).toEqual({ rows: 10, columns: 7 });
-      expect(skeleton).toHaveClass('cds--data-table--lg');
-      dataset({ rows: registryRows });
-      rerender(<Registry />);
-      expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);
-    },
-  );
+    const { skeleton, rows, columns } = tableSkeleton();
+    expect({ rows, columns }).toEqual({ rows: 10, columns: 7 });
+    expect(skeleton).toHaveClass('cds--data-table--lg');
+    dataset({ rows: registryRows });
+    rerender(<Registry />);
+    expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);
+  });
 });
