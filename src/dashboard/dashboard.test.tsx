@@ -81,6 +81,14 @@ const screeningSummary = {
   settings: { school: 4624, community: 1537, facility: 679 },
 };
 
+/** As ACT Core answers: the months asked for, else the twelve to the last one ended in the server's month. */
+function summaryFor(url: string) {
+  const asked = (name: string) => new URL(url, 'http://host').searchParams.get(name);
+  const endMonth = asked('endMonth') ?? dayjs(`${serverMonth}-01`).subtract(1, 'month').format('YYYY-MM');
+  const startMonth = asked('startMonth') ?? dayjs(`${endMonth}-01`).subtract(11, 'month').format('YYYY-MM');
+  return { ...screeningSummary, startMonth, endMonth, currentMonth: serverMonth };
+}
+
 const patientRow = (name: string, value: string, date: string | null = null) => ({
   patient_uuid: `uuid-${name}`,
   rhd_id: `rhd-${name}`,
@@ -101,6 +109,8 @@ const DIAGNOSES = '6ddf6b36-2789-4733-8433-a877d54795cf';
 let today: string;
 /** The server's today, which the mocked reports answer with; the browser's own day unless a test moves it. */
 let serverToday: string;
+/** The month ACT Core's screening counts answer is in. */
+let serverMonth: string;
 
 const EMERGENT = '1: emergent (24 hours)';
 const URGENT = '2: urgent (60 days/2 months)';
@@ -237,7 +247,7 @@ async function signIn(
       data: url.includes('/actcore/screeningcounts/summary')
         ? /clinic=(mbarara|arua)/.test(url)
           ? { ...screeningSummary, months: 0, screened: 0, females: 0, positive: 0, negative: 0 }
-          : screeningSummary
+          : summaryFor(url)
         : url.includes('/location?tag=RHD%20Tertiary')
           ? {
               results: [
@@ -364,6 +374,7 @@ describe('Dashboard', () => {
     vi.setSystemTime(new Date());
     today = dayjs().format('YYYY-MM-DD');
     serverToday = today;
+    serverMonth = dayjs().format('YYYY-MM');
     window.history.replaceState(null, '', '/openmrs/spa/home/act-dashboard');
     window.localStorage.removeItem('act.dashboard.collapsed');
     window.getOpenmrsSpaBase = () => '/openmrs/spa/';
@@ -2282,11 +2293,27 @@ describe('Dashboard', () => {
 
   describe('Screening counts', () => {
     let lastMonth: string;
-    let yearToLastMonth: string;
 
     beforeEach(() => {
       lastMonth = dayjs().subtract(1, 'month').format('YYYY-MM');
-      yearToLastMonth = dayjs().subtract(12, 'month').format('YYYY-MM');
+    });
+
+    it("leaves the months to ACT Core, then offers them from the server's month, whatever the browser's", async () => {
+      vi.setSystemTime(new Date(2027, 0, 1, 0, 30));
+      serverMonth = '2026-12';
+      await signIn();
+      renderPage();
+      await screen.findAllByTestId('dashboard-screening-tile');
+
+      expect(summaryUrls().every((url) => !url.includes('Month='))).toBe(true);
+      expect(screen.getByLabelText('To')).toHaveValue('2026-11');
+      expect(screen.getByLabelText('From')).toHaveValue('2025-12');
+      const offered = Array.from((screen.getByLabelText('To') as HTMLSelectElement).options, (option) => option.value);
+      expect(offered.slice(0, 2)).toEqual(['2026-12', '2026-11']);
+
+      await userEvent.selectOptions(screen.getByLabelText('From'), '2026-06');
+
+      await vi.waitFor(() => expect(summaryUrls().at(-1)).toMatch(/startMonth=2026-06&endMonth=2026-11$/));
     });
 
     it("sums every clinic's counts for the twelve months to the last one, with shares that add up to 100", async () => {
@@ -2307,9 +2334,7 @@ describe('Dashboard', () => {
         'Community1,53722%',
         'Health facility67910%',
       ]);
-      expect(summaryUrls().at(-1)).toMatch(
-        new RegExp(`/summary\\?startMonth=${yearToLastMonth}&endMonth=${lastMonth}$`),
-      );
+      expect(summaryUrls().at(-1)).toMatch(/\/summary\?$/);
     });
 
     it('says how many months the sums hold, as a month not entered adds nothing', async () => {
@@ -2334,7 +2359,7 @@ describe('Dashboard', () => {
       await signIn();
       const answer = vi.mocked(openmrsFetch).getMockImplementation();
       vi.mocked(openmrsFetch).mockImplementation(((url: string, init?: unknown) =>
-        /\/summary\?clinic=lira&startMonth/.test(url)
+        /\/summary\?clinic=lira$/.test(url)
           ? Promise.resolve({ data: { ...screeningSummary, months: 3 } })
           : answer(url, init as never)) as never);
       window.history.replaceState(null, '', '/openmrs/spa/home/act-dashboard?cardiacClinic=lira');
@@ -2382,7 +2407,7 @@ describe('Dashboard', () => {
       window.history.replaceState(null, '', '/openmrs/spa/home/act-dashboard?cardiacClinic=lira&primaryCareClinic=hq');
       renderPage();
 
-      await vi.waitFor(() => expect(summaryUrls().at(-1)).toMatch(/\/summary\?clinic=lira&clinic=hq&startMonth=/));
+      await vi.waitFor(() => expect(summaryUrls().at(-1)).toMatch(/\/summary\?clinic=lira&clinic=hq$/));
       expect(await screen.findByText(/^Monthly counts, Lira RRH, Head office added together, /)).toBeInTheDocument();
     });
 
@@ -2421,7 +2446,7 @@ describe('Dashboard', () => {
       renderPage();
 
       expect(await screen.findByText('No screening counts entered in the period')).toBeInTheDocument();
-      expect(screen.getByText(/^Monthly counts, your clinics, /)).toBeInTheDocument();
+      expect(screen.getByText('Monthly counts, your clinics')).toBeInTheDocument();
       expect(screen.queryByTestId('dashboard-screening-tile')).not.toBeInTheDocument();
       expect(summaryUrls()).toEqual([]);
     });

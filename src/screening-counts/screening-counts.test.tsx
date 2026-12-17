@@ -10,6 +10,8 @@ import ScreeningCounts from './screening-counts.component';
 import { type Counts, type ScreeningMonth } from './screening-counts.resource';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
+/** The server's month, and the one before it, which ACT Core opens on. */
+let serverMonth: string;
 let lastMonth: string;
 
 /** The design's September at Akunalaber: school, community and health facility, as entered. */
@@ -38,7 +40,9 @@ const zeros = Object.fromEntries(Object.keys(september).map((key) => [key, 0]));
 const posted: Array<{ url: string; body: unknown }> = [];
 
 /** Akunalaber, a primary care clinic, and Gulu, a cardiac one; Akunalaber's last month is entered, and a save sticks. */
-function backendAnswers(save?: (body: { counts: Counts; notes: string }) => Promise<ScreeningMonth>) {
+type Answer = Omit<ScreeningMonth, 'currentMonth'>;
+
+function backendAnswers(save?: (body: { counts: Counts; notes: string }) => Promise<Answer>) {
   const savedMonths = new Map<string, ScreeningMonth>();
   mockOpenmrsFetch.mockImplementation((async (url: string, init?: { method?: string; body?: unknown }) => {
     if (url.includes('/location?tag=RHD%20Community')) {
@@ -53,18 +57,22 @@ function backendAnswers(save?: (body: { counts: Counts; notes: string }) => Prom
     if (url.includes('/location/')) {
       return { data: { display: url.includes('/gulu') ? 'Gulu RRH' : 'Akunalaber HCIII' } };
     }
-    const [, clinic, month] = url.match(/clinic=([^&]+)&month=(.+)$/) ?? [];
+    const [, clinic, asked] = url.match(/clinic=([^&]+)(?:&month=(.+))?$/) ?? [];
+    // As ACT Core answers: no month is its last one ended, and every answer gives its month.
+    const month = asked ?? lastMonth;
+    const key = `${clinic}/${month}`;
     if (init?.method === 'POST') {
       posted.push({ url, body: init.body });
-      savedMonths.set(url, await save(init.body as never));
-      return { data: savedMonths.get(url) };
+      savedMonths.set(key, { ...(await save(init.body as never)), currentMonth: serverMonth });
+      return { data: savedMonths.get(key) };
     }
-    if (savedMonths.has(url)) {
-      return { data: savedMonths.get(url) };
+    if (savedMonths.has(key)) {
+      return { data: savedMonths.get(key) };
     }
     const entered = clinic === 'akunalaber' && month === lastMonth;
     return {
       data: {
+        currentMonth: serverMonth,
         clinic,
         month,
         saved: entered,
@@ -95,6 +103,7 @@ describe('Screening counts', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date());
+    serverMonth = dayjs().format('YYYY-MM');
     lastMonth = dayjs().subtract(1, 'month').format('YYYY-MM');
     vi.clearAllMocks();
     posted.length = 0;
@@ -125,6 +134,26 @@ describe('Screening counts', () => {
     expect(cell('Health facility', 'Positive')).toHaveValue('5');
     expect(screen.getByLabelText('Notes')).toHaveValue('Two primary schools visited');
     expect(screen.getByText("Each row's age groups add up to its screened total.")).toBeInTheDocument();
+  });
+
+  it("opens on the server's last month ended and offers months from the server's, whatever the browser's month", async () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 30));
+    serverMonth = '2026-12';
+    lastMonth = '2026-11';
+    backendAnswers();
+    renderPage();
+
+    expect(await screen.findByDisplayValue('412')).toBeInTheDocument();
+    expect(screen.getByLabelText('Month')).toHaveValue('2026-11');
+    const offered = within(screen.getByLabelText('Month'))
+      .getAllByRole('option')
+      .map((option) => (option as HTMLOptionElement).value);
+    expect(offered.slice(0, 2)).toEqual(['2026-12', '2026-11']);
+    expect(offered).toHaveLength(36);
+    const asked = mockOpenmrsFetch.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/screeningcounts'));
+    expect(asked.every((url) => !url.includes('month='))).toBe(true);
   });
 
   it('opens on the clinic the user is signed in at, and names it when the month is saved', async () => {
@@ -169,7 +198,10 @@ describe('Screening counts', () => {
     await userEvent.clear(cell('School', 'Screened'));
     await userEvent.type(cell('School', 'Screened'), '9');
     await userEvent.type(screen.getByLabelText('Notes'), ', and a market');
-    await userEvent.selectOptions(screen.getByLabelText('Month'), dayjs().subtract(2, 'month').format('YYYY-MM'));
+    await userEvent.selectOptions(
+      screen.getByLabelText('Month'),
+      dayjs(`${serverMonth}-01`).subtract(2, 'month').format('YYYY-MM'),
+    );
     expect(await screen.findAllByDisplayValue('0')).toHaveLength(18);
     await userEvent.selectOptions(screen.getByLabelText('Month'), lastMonth);
 
@@ -222,11 +254,11 @@ describe('Screening counts', () => {
   });
 
   it('keeps a month saved while another is looked at to the month it was saved for', async () => {
-    let answer: (month: ScreeningMonth) => void;
+    let answer: (month: Answer) => void;
     backendAnswers(() => new Promise((resolve) => (answer = resolve)));
     renderPage();
     await screen.findByDisplayValue('412');
-    const twoMonthsAgo = dayjs().subtract(2, 'month').format('YYYY-MM');
+    const twoMonthsAgo = dayjs(`${serverMonth}-01`).subtract(2, 'month').format('YYYY-MM');
 
     await userEvent.type(screen.getByLabelText('Notes'), ', and a market');
     await userEvent.click(screen.getByRole('button', { name: /^Save / }));
@@ -245,7 +277,7 @@ describe('Screening counts', () => {
   });
 
   it('keeps what was typed into the month while it was being saved', async () => {
-    let answer: (month: ScreeningMonth) => void;
+    let answer: (month: Answer) => void;
     backendAnswers(() => new Promise((resolve) => (answer = resolve)));
     renderPage();
     await screen.findByDisplayValue('412');

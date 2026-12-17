@@ -1434,28 +1434,43 @@ function ScreeningFromRegistrations({
  */
 function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: string | null; onShowAll: () => void }) {
   const { t } = useTranslation();
-  const months = useMemo(() => recentMonths(screeningMonthsOffered), []);
   const { settingLabel, metricLabel } = useScreeningLabels();
   const [chosen, setChosen] = useState<{ start?: string; end?: string }>({});
-  // The twelve months to the last one ended, as a clinic enters a month once it has ended.
+  // The months offered count back from the server's, which each answer gives.
+  const [currentMonth, setCurrentMonth] = useState<string>();
+  const months = useMemo(
+    () => (currentMonth ? recentMonths(currentMonth, screeningMonthsOffered) : []),
+    [currentMonth],
+  );
+  // The twelve months to the last one ended, as a clinic enters a month once it has ended; ACT Core's default, so
+  // asked for with no months until one is chosen.
   const end = chosen.end ?? months[1];
   // Never before the months the From list offers, so the list shows the month counted from.
-  const yearToEnd = dayjs(`${end}-01`).subtract(11, 'month').format('YYYY-MM');
+  const yearToEnd = end && dayjs(`${end}-01`).subtract(11, 'month').format('YYYY-MM');
   const oldest = months[months.length - 1];
   const start = chosen.start && chosen.start <= end ? chosen.start : yearToEnd < oldest ? oldest : yearToEnd;
+  const picked = Boolean(chosen.start || chosen.end);
   // ACT Core holds a site administrator to their clinics; with none, ask nothing.
   const limit = useClinicLimit();
   const counted = limit.status === 'none' || (limit.status === 'ready' && limit.uuids.length > 0);
   const pending = limit.status === 'pending';
   const params = useMemo(
-    () => (counted ? { clinics: Object.values(scope), startMonth: start, endMonth: end } : null),
-    [counted, scope, start, end],
+    () => (counted ? { clinics: Object.values(scope), ...(picked && { startMonth: start, endMonth: end }) } : null),
+    [counted, scope, picked, start, end],
   );
   const { summary, error, isLoading, mutate } = useScreeningSummary(params);
+  useEffect(() => {
+    if (summary?.currentMonth) {
+      setCurrentMonth(summary.currentMonth);
+    }
+  }, [summary?.currentMonth]);
   const screened = summary?.screened ?? 0;
   // The clinics summed: those chosen, else a clinic-limited administrator's own; none known when every clinic is summed.
   const clinicsSummed = new Set(Object.values(scope)).size || (limit.status === 'ready' ? limit.uuids.length : 0);
-  const monthsInPeriod = dayjs(`${end}-01`).diff(dayjs(`${start}-01`), 'month') + 1;
+  // The months ACT Core summed, which it says.
+  const monthsInPeriod = summary
+    ? dayjs(`${summary.endMonth}-01`).diff(dayjs(`${summary.startMonth}-01`), 'month') + 1
+    : 0;
   const expected = clinicsSummed * monthsInPeriod;
   // ACT Core counts the clinic months saved in the period.
   const entered = summary?.months ?? 0;
@@ -1498,7 +1513,7 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
       ? limit.names.join(', ') || t('yourClinics', 'your clinics')
       : t('everyClinic', 'every clinic'));
   const section = t('screeningCounts', 'Screening counts');
-  const period = t('periodRange', '{{start}} to {{end}}', { start, end });
+  const period = t('periodRange', '{{start}} to {{end}}', { start: summary?.startMonth, end: summary?.endMonth });
   useCountsCsv(
     'rhdScreening',
     error || !summary
@@ -1542,17 +1557,21 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
           ),
         ],
     isLoading || pending,
-    { screeningFromMonth: start, screeningToMonth: end },
+    { screeningFromMonth: summary?.startMonth ?? '', screeningToMonth: summary?.endMonth ?? '' },
   );
 
   return (
     <Section
       title={t('screeningCounts', 'Screening counts')}
-      description={t('rhdScreeningDescription', 'Monthly counts, {{clinic}}, {{start}} to {{end}}', {
-        clinic: counting,
-        start: monthName(start),
-        end: monthName(end),
-      })}
+      description={
+        end
+          ? t('rhdScreeningDescription', 'Monthly counts, {{clinic}}, {{start}} to {{end}}', {
+              clinic: counting,
+              start: monthName(start),
+              end: monthName(end),
+            })
+          : t('rhdScreeningDescriptionNoPeriod', 'Monthly counts, {{clinic}}', { clinic: counting })
+      }
       state={{
         isLoading: isLoading || pending,
         error,
@@ -1570,16 +1589,18 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
       }
       wide
       controls={
-        <div className={styles.filters}>
-          {monthSelect(
-            'dashboard-screening-from',
-            t('fromMonth', 'From'),
-            start,
-            'start',
-            months.filter((month) => month <= end),
-          )}
-          {monthSelect('dashboard-screening-to', t('toMonth', 'To'), end, 'end', months)}
-        </div>
+        end && (
+          <div className={styles.filters}>
+            {monthSelect(
+              'dashboard-screening-from',
+              t('fromMonth', 'From'),
+              start,
+              'start',
+              months.filter((month) => month <= end),
+            )}
+            {monthSelect('dashboard-screening-to', t('toMonth', 'To'), end, 'end', months)}
+          </div>
+        )
       }
     >
       {incomplete ? (

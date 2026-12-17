@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import {
@@ -74,16 +74,27 @@ export default function ScreeningCounts() {
     isLoading: clinicsLoading,
     error: clinicsError,
   } = useClinicList([...clinicLocationTags.cardiac, ...clinicLocationTags.primaryCare]);
-  const months = useMemo(() => recentMonths(screeningMonthsOffered), []);
   const { settingLabel, metricLabel } = useScreeningLabels();
   const [chosenClinic, setChosenClinic] = useState('');
   const offered = (uuid?: string) => clinics.some((option) => option.uuid === uuid);
   // The clinic the user is signed in at, where offered, so counts are not typed in for another.
   const clinic = [chosenClinic, sessionLocation?.uuid].find(offered) ?? clinics[0]?.uuid ?? '';
   const clinicName = clinics.find(({ uuid }) => uuid === clinic)?.display;
-  // The month before this one, which a clinic enters once it has ended.
-  const [month, setMonth] = useState(months[1]);
-  const { month: saved, error, isLoading, mutate } = useScreeningMonth(clinic || null, month);
+  // Until one is chosen, ACT Core's last month ended, which a clinic enters once it has ended.
+  const [chosenMonth, setChosenMonth] = useState<string>();
+  const { month: saved, error, isLoading, mutate } = useScreeningMonth(clinic || null, chosenMonth);
+  const month = chosenMonth ?? saved?.month;
+  // The months offered count back from the server's, kept while another month loads.
+  const [currentMonth, setCurrentMonth] = useState<string>();
+  useEffect(() => {
+    if (saved?.currentMonth) {
+      setCurrentMonth(saved.currentMonth);
+    }
+  }, [saved?.currentMonth]);
+  const months = useMemo(
+    () => (currentMonth ? recentMonths(currentMonth, screeningMonthsOffered) : []),
+    [currentMonth],
+  );
   const { mutate: mutateCache } = useSWRConfig();
   // By clinic and month, so looking at another month and coming back keeps what was typed.
   const [edits, setEdits] = useState<Record<string, { draft: Draft; notes: string }>>({});
@@ -339,9 +350,9 @@ export default function ScreeningCounts() {
             <Select
               id="screening-month"
               labelText={t('month', 'Month')}
-              value={month}
+              value={month ?? ''}
               onChange={(event) => {
-                setMonth(event.target.value);
+                setChosenMonth(event.target.value);
                 setSaveError(null);
               }}
             >

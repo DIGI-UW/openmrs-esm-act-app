@@ -19,6 +19,8 @@ export interface ScreeningMonth {
   saved: boolean;
   counts: Counts;
   notes: string | null;
+  /** The server's month, YYYY-MM. */
+  currentMonth: string;
 }
 
 export interface ScreeningSummary {
@@ -34,6 +36,8 @@ export interface ScreeningSummary {
   adolescents: number;
   adults: number;
   settings: Record<Setting, number>;
+  /** The server's month, YYYY-MM. */
+  currentMonth: string;
 }
 
 const screeningCountsUrl = `${restBaseUrl}/actcore/screeningcounts`;
@@ -43,9 +47,9 @@ export const column = (setting: Setting, metric: Metric) => `${setting}_${metric
 /** How many months back the Screening counts page and the Dashboard's Screening counts tab go. */
 export const screeningMonthsOffered = 36;
 
-/** This month and the ones before it, newest first, as YYYY-MM. */
-export const recentMonths = (count: number) =>
-  Array.from({ length: count }, (_, back) => dayjs().subtract(back, 'month').format('YYYY-MM'));
+/** The server's month, as ACT Core gives it, and the ones before it, newest first, as YYYY-MM. */
+export const recentMonths = (currentMonth: string, count: number) =>
+  Array.from({ length: count }, (_, back) => dayjs(`${currentMonth}-01`).subtract(back, 'month').format('YYYY-MM'));
 
 /** A `YYYY-MM` month as the framework names it, with its year unless `year` is false. */
 export const monthName = (month: string, { year = true } = {}) =>
@@ -70,11 +74,12 @@ export function useScreeningLabels() {
   return { settingLabel, metricLabel };
 }
 
-const monthUrl = (clinic: string, month: string) =>
-  `${screeningCountsUrl}?clinic=${encodeURIComponent(clinic)}&month=${encodeURIComponent(month)}`;
+const monthUrl = (clinic: string, month?: string) =>
+  `${screeningCountsUrl}?clinic=${encodeURIComponent(clinic)}${month ? `&month=${encodeURIComponent(month)}` : ''}`;
 
-export function useScreeningMonth(clinic: string | null, month: string | null) {
-  const url = clinic && month ? monthUrl(clinic, month) : null;
+/** The clinic's counts for the month, or with no month for the last one ended on the server's calendar. */
+export function useScreeningMonth(clinic: string | null, month?: string) {
+  const url = clinic ? monthUrl(clinic, month) : null;
   const { data, error, isLoading, mutate } = useSWR<ScreeningMonth, Error>(
     url,
     async (key: string) => (await openmrsFetch<ScreeningMonth>(key)).data,
@@ -85,8 +90,9 @@ export function useScreeningMonth(clinic: string | null, month: string | null) {
 }
 
 /**
- * Replaces the clinic's month and caches ACT Core's answer as that month, or throws its 400 saying what does not add
- * up. `mutate` is the caller's `useSWRConfig().mutate`, as `useSWR`'s is bound to whichever month is on screen.
+ * Replaces the clinic's month and caches ACT Core's answer as that month, and as the clinic's month asked for with no
+ * month when that is the one, or throws its 400 saying what does not add up. `mutate` is the caller's
+ * `useSWRConfig().mutate`, as `useSWR`'s is bound to whichever month is on screen.
  */
 export async function saveScreeningMonth(
   clinic: string,
@@ -102,15 +108,21 @@ export async function saveScreeningMonth(
     body: { counts, notes },
   });
   await mutate(url, data, { revalidate: false });
+  await mutate<ScreeningMonth>(monthUrl(clinic), (shown) => (shown?.month === month ? data : shown), {
+    revalidate: false,
+  });
 }
 
-/** The sums of the clinics' months, or of every clinic with none given; nothing is fetched while params is null. */
-export function useScreeningSummary(params: { clinics: Array<string>; startMonth: string; endMonth: string } | null) {
+/**
+ * The sums of the clinics' months, or of every clinic with none given; nothing is fetched while params is null. Without
+ * months, ACT Core sums the twelve to the last one ended on its calendar.
+ */
+export function useScreeningSummary(params: { clinics: Array<string>; startMonth?: string; endMonth?: string } | null) {
   const url = params
     ? `${screeningCountsUrl}/summary?${[
         ...params.clinics.map((clinic) => `clinic=${encodeURIComponent(clinic)}`),
-        `startMonth=${params.startMonth}`,
-        `endMonth=${params.endMonth}`,
+        ...(params.startMonth ? [`startMonth=${params.startMonth}`] : []),
+        ...(params.endMonth ? [`endMonth=${params.endMonth}`] : []),
       ].join('&')}`
     : null;
   const { data, error, isLoading, mutate } = useSWR<ScreeningSummary, Error>(
