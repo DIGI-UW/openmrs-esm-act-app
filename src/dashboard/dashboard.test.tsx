@@ -775,6 +775,29 @@ describe('Dashboard', () => {
     expect(paramsOf(CARE_CASCADE)).toEqual({});
   });
 
+  it('prints no figures-as-of date until a report has given the day', async () => {
+    serverToday = undefined as never;
+    await signIn();
+    renderPage();
+
+    expect(await screen.findByText(/^every clinic$/)).toBeInTheDocument();
+    expect(screen.queryByText(/figures as of/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the figures' day in the print header while another clinic's figures load", async () => {
+    serverToday = '2026-03-09';
+    await signIn();
+    renderPage();
+    expect(await screen.findByText(/figures as of 09-Mar-2026/)).toBeInTheDocument();
+    // Answers still loading carry no day.
+    serverToday = undefined as never;
+
+    await userEvent.selectOptions(await screen.findByLabelText('Cardiac clinic'), 'lira');
+
+    expect(paramsOf(REGISTRANTS)).toEqual({ cardiacClinic: 'lira' });
+    expect(screen.getByText(/figures as of 09-Mar-2026/)).toBeInTheDocument();
+  });
+
   it("writes out every step name on the cascade's axis, rather than cutting it short", async () => {
     await signIn();
     renderPage();
@@ -1953,6 +1976,12 @@ describe('Dashboard', () => {
       const opened = await openExport();
       expect(opened.summary).toMatch(/^every clinic · figures as of /);
       expect(opened.showScreening).toBe(true);
+    });
+
+    it('says only what the Dashboard counts, with no empty date, until a report has given the day', async () => {
+      serverToday = undefined as never;
+      const opened = await openExport();
+      expect(opened.summary).toBe('every clinic');
     });
 
     it('names the disease chosen in the Active registrants rows and in the download log', async () => {

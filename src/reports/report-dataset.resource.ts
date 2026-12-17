@@ -54,7 +54,7 @@ async function evaluateReport(reportUuidOrName: string, params: Record<string, s
 
 /**
  * Evaluates a report, given by uuid or by name, and returns its first dataset, and `mutate` to evaluate it again.
- * A failure is not retried.
+ * A failure is not retried, and while other params load the last answer is kept, with isLoading true.
  * The server sends `columns` only with rows, so an empty dataset has none and a screen defines its own headers.
  * For an administrator limited to their clinics (useClinicLimit), only the rows of those clinics are returned, so
  * every list and filter built on a report holds them alone.
@@ -79,7 +79,8 @@ export function useReportDataset(
   const { data, error, isLoading, mutate } = useSWR(
     reportUuidOrName ? ['rhd-report-dataset', reportUuidOrName, params] : null,
     () => evaluateReport(reportUuidOrName, params),
-    { shouldRetryOnError: false },
+    // The last answer's days and rows stay while the next loads, so a label never goes blank or falls back to the browser.
+    { shouldRetryOnError: false, keepPreviousData: true },
   );
 
   const limit = useClinicLimit();

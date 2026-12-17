@@ -1667,10 +1667,10 @@ export default function Dashboard() {
   // Empty for today, which the reports take as the server's; the figures then say which day that was.
   const asOf = url.asOf;
   const [server, setServer] = useState<{ today: string | null; asOf: string | null }>({ today: null, asOf: null });
-  // The server's today holds while a report for another day loads, or if it fails.
+  // The server's days hold while a report for another day loads, or if it fails.
   const onDay = useCallback(
     (day: { today: string | null; asOf: string | null }) =>
-      setServer((known) => ({ today: day.today ?? known.today, asOf: day.asOf })),
+      setServer((known) => ({ today: day.today ?? known.today, asOf: day.asOf ?? known.asOf })),
     [],
   );
   const setAsOf = (day: string) => setUrl({ asOf: day === server.today ? '' : day });
@@ -1755,10 +1755,11 @@ export default function Dashboard() {
       <header className={styles.printHeader}>
         <h1>{t('dashboard', 'Dashboard')}</h1>
         <p>
-          {clinicsCounted} ·{' '}
-          {t('figuresAsOfDate', 'figures as of {{date}}', {
-            date: shownAsOf ? formatDate(dayjs(shownAsOf).toDate(), { time: false, noToday: true }) : '',
-          })}
+          {clinicsCounted}
+          {shownAsOf &&
+            ` · ${t('figuresAsOfDate', 'figures as of {{date}}', {
+              date: formatDate(dayjs(shownAsOf).toDate(), { time: false, noToday: true }),
+            })}`}
         </p>
         <p>
           {t('printedByOn', 'Printed by {{user}} on {{date}}', {

@@ -58,7 +58,8 @@ export default function ReportView() {
   const { columns } = dataset;
   const shownStart = startDate || dataset.startDate;
   const shownEnd = endDate || dataset.endDate;
-  const backwards = pickedBackwards || Boolean(shownStart && shownEnd && shownStart > shownEnd);
+  // Not while the last answer's start is shown for a newly picked end.
+  const backwards = pickedBackwards || Boolean(!dataset.isLoading && shownStart && shownEnd && shownStart > shownEnd);
   // The picker reports a year at each digit typed, as 0002, 0020 and 0202 on the way to 2026.
   const pick = (set: (day: string) => void) => (date: Date) => {
     const day = date && isoDate(date);

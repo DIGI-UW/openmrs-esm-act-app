@@ -192,6 +192,35 @@ describe('useReportDataset', () => {
     expect(new URL(mockOpenmrsFetch.mock.calls[1][0], 'http://host').searchParams.get('startDate')).toBe('2026-06-01');
   });
 
+  it("keeps the last answer's days and rows while the report for other parameters loads", async () => {
+    let answer: (data: unknown) => void = () => {};
+    mockOpenmrsFetch.mockImplementation(((url: string) =>
+      url.includes('clinic=lira')
+        ? new Promise((resolve) => (answer = (data) => resolve({ data })))
+        : Promise.resolve({
+            data: {
+              ...evaluated(rows),
+              context: {
+                parameterValues: { endDate: '2026-12-18T00:00:00.000+1400' },
+                contextValues: { start_of_today: '2026-12-18T00:00:00.000+1400' },
+              },
+            },
+          })) as never);
+    const { result, rerender } = renderHook(({ params }) => useReportDataset(waitingListUuid, params), {
+      initialProps: { params: {} as Record<string, string> },
+      wrapper: ({ children }) => <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>,
+    });
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-18'));
+
+    rerender({ params: { clinic: 'lira' } });
+
+    await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
+    expect(result.current).toMatchObject({ today: '2026-12-18', endDate: '2026-12-18', rows, isLoading: true });
+    answer(evaluated([]));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.rows).toEqual([]);
+  });
+
   it('shows the cached rows when a screen mounts again, then evaluates the report again', async () => {
     respond(() => evaluated(rows));
     const cache = new Map();

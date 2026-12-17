@@ -70,7 +70,9 @@ export function DashboardExportButton({
   const names = useSectionNames();
   const [busy, setBusy] = useState(false);
   const today = dayjs().format('YYYY-MM-DD');
-  const summary = `${clinics} · ${t('figuresAsOfDate', 'figures as of {{date}}', { date: asOf ? formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }) : '' })}`;
+  const summary = asOf
+    ? `${clinics} · ${t('figuresAsOfDate', 'figures as of {{date}}', { date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }) })}`
+    : clinics;
   const csvHeaders = [
     t('csvSection', 'Section'),
     t('csvGroup', 'Group'),

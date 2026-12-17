@@ -163,6 +163,17 @@ describe('ReportView', () => {
     expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[0]).toBeNull();
   });
 
+  it("does not call the range backwards while the last answer's start shows for an end just picked", () => {
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17' });
+    render(<ReportView />);
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17', isLoading: true });
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2025-03-08' } });
+
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({ endDate: '2025-03-08' });
+    expect(screen.queryByText('The end is before the start')).not.toBeInTheDocument();
+  });
+
   it('runs no report while the end is before the start, and says so', () => {
     render(<ReportView />);
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-03-08' } });
