@@ -159,7 +159,10 @@ function ProgrammeNumbers({ clinicFilters }: { clinicFilters: boolean }) {
   const [kind, setKind] = useState<PeriodKind>('month');
   // The server's today, from the first answer: the periods offered are the server's month or quarter and those before.
   const [today, setToday] = useState<string | null>(null);
-  const choices = useMemo(() => (today ? periods(kind, dayjs(today)) : []), [kind, today]);
+  // With no answer to take it from, the browser's day, so the periods can still be chosen.
+  const [unanswered, setUnanswered] = useState(false);
+  const day = today ?? (unanswered ? dayjs().format('YYYY-MM-DD') : null);
+  const choices = useMemo(() => (day ? periods(kind, dayjs(day)) : []), [kind, day]);
   // Empty for the current period.
   const [chosen, setChosen] = useState('');
   const period = choices.find((choice) => choice.key === chosen) ?? choices[0];
@@ -185,6 +188,12 @@ function ProgrammeNumbers({ clinicFilters }: { clinicFilters: boolean }) {
       setToday(programme.today);
     }
   }, [programme.today]);
+  const nothingAsked = sessionScope.status === 'error' || Boolean(scope && !pending && !counted);
+  useEffect(() => {
+    if (error || nothingAsked) {
+      setUnanswered(true);
+    }
+  }, [error, nothingAsked]);
 
   const timed = sum(rows, 'bpg_timed');
   const tiles = [

@@ -751,6 +751,20 @@ describe('Dashboard', () => {
     expect(window.location.search).not.toContain('asOf');
   });
 
+  it("keeps the server's today while another day's figures load, so picking today again clears the date", async () => {
+    serverToday = '2026-03-08';
+    await signIn();
+    renderPage();
+    expect(await screen.findAllByTestId('dashboard-cascade-step')).toHaveLength(5);
+    // Answers still loading carry no day.
+    serverToday = undefined as never;
+
+    fireEvent.change(screen.getByLabelText('Figures as of'), { target: { value: '2026-01-15' } });
+    fireEvent.change(screen.getByLabelText('Figures as of'), { target: { value: '2026-03-08' } });
+
+    expect(window.location.search).not.toContain('asOf');
+  });
+
   it("dates the figures with the server's day, not the browser's, when the browser is a day behind", async () => {
     vi.setSystemTime(new Date(2026, 2, 8, 23, 58));
     serverToday = '2026-03-09';

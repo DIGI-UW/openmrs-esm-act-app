@@ -35,6 +35,8 @@ import styles from './report-view.scss';
 const isoDate = (date: Date) => dayjs(date).format('YYYY-MM-DD');
 
 /** One of the Reports page's reports as a table over a period: sortable, searchable and downloadable as it is shown. */
+const earliest = '1900-01-01';
+
 export default function ReportView() {
   const { t } = useTranslation();
   const desktop = isDesktop(useLayoutType());
@@ -57,6 +59,13 @@ export default function ReportView() {
   const shownStart = startDate || dataset.startDate;
   const shownEnd = endDate || dataset.endDate;
   const backwards = pickedBackwards || Boolean(shownStart && shownEnd && shownStart > shownEnd);
+  // The picker reports a year at each digit typed, as 0002, 0020 and 0202 on the way to 2026.
+  const pick = (set: (day: string) => void) => (date: Date) => {
+    const day = date && isoDate(date);
+    if (day && day >= earliest) {
+      set(day);
+    }
+  };
 
   const visible = useMemo(() => {
     if (!entry) {
@@ -162,7 +171,14 @@ export default function ReportView() {
               id="report-view-start-date"
               labelText={t('fromDate', 'From')}
               value={shownStart ? dayjs(shownStart).toDate() : null}
-              onChange={(date) => date && setStartDate(isoDate(date))}
+              minDate={dayjs(earliest).toDate()}
+              onChange={pick((day) => {
+                setStartDate(day);
+                // The end shown, the server's today, holds, so a start after it reads as a range ending before it starts.
+                if (!endDate && dataset.endDate) {
+                  setEndDate(dataset.endDate);
+                }
+              })}
             />
             <OpenmrsDatePicker
               id="report-view-end-date"
@@ -170,7 +186,8 @@ export default function ReportView() {
               value={shownEnd ? dayjs(shownEnd).toDate() : null}
               invalid={backwards}
               invalidText={t('endBeforeStart', 'The end is before the start')}
-              onChange={(date) => date && setEndDate(isoDate(date))}
+              minDate={dayjs(earliest).toDate()}
+              onChange={pick(setEndDate)}
             />
             <Search
               className={styles.search}

@@ -420,6 +420,26 @@ describe('Reports', () => {
     expect(await screen.findByText('Could not load the report')).toBeInTheDocument();
   });
 
+  it.each([
+    ['the report cannot be loaded', () => dataset({ rows: [], error: new Error('boom'), today: undefined })],
+    [
+      'a limited administrator holds no clinic, so nothing is asked',
+      () => {
+        limitTo({ status: 'ready', uuids: [], names: [] });
+        dataset({ today: undefined });
+      },
+    ],
+  ])("still offers the periods, from the browser's month, when %s", async (_, given) => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 20, 12), toFake: ['Date'] });
+    await atLocation(['RHD Tertiary']);
+    given();
+
+    renderPage();
+
+    const months = await screen.findByRole('combobox', { name: 'Period' });
+    expect(within(months).getAllByRole('option')[0]).toHaveTextContent('Nov 2026');
+  });
+
   it('still lists the reports that open as a table when the programme report cannot be loaded', async () => {
     await atLocation(['RHD Tertiary']);
     dataset({ rows: [], error: new Error('boom') });

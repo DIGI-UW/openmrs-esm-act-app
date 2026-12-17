@@ -1667,6 +1667,12 @@ export default function Dashboard() {
   // Empty for today, which the reports take as the server's; the figures then say which day that was.
   const asOf = url.asOf;
   const [server, setServer] = useState<{ today: string | null; asOf: string | null }>({ today: null, asOf: null });
+  // The server's today holds while a report for another day loads, or if it fails.
+  const onDay = useCallback(
+    (day: { today: string | null; asOf: string | null }) =>
+      setServer((known) => ({ today: day.today ?? known.today, asOf: day.asOf })),
+    [],
+  );
   const setAsOf = (day: string) => setUrl({ asOf: day === server.today ? '' : day });
   const shownAsOf = asOf || server.asOf;
   const scope = useMemo(
@@ -1831,7 +1837,7 @@ export default function Dashboard() {
                 <Figures
                   scope={scope}
                   asOf={asOf}
-                  onDay={setServer}
+                  onDay={onDay}
                   onShowAll={() => setScope({})}
                   category={category}
                   categoryName={categoryName}

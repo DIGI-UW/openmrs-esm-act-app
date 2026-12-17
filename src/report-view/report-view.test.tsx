@@ -139,6 +139,30 @@ describe('ReportView', () => {
     expect(vi.mocked(useReportDataset).mock.calls.at(-1)[1]).toEqual({ endDate: '2026-03-08' });
   });
 
+  it('asks for no report while a year is still being typed', () => {
+    render(<ReportView />);
+
+    // The framework's test picker reads years under 100 as 19xx, so the year 202 stands for those typed on the way.
+    for (const value of ['0202-03-08', '2026-03-08']) {
+      fireEvent.change(screen.getByLabelText('To'), { target: { value } });
+    }
+
+    expect(new Set(vi.mocked(useReportDataset).mock.calls.map(([, params]) => params.endDate))).toEqual(
+      new Set([undefined, '2026-03-08']),
+    );
+  });
+
+  it("says the range is backwards when the start picked is after the server's today shown as the end", () => {
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17' });
+    render(<ReportView />);
+    vi.mocked(useReportDataset).mockClear();
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-18' } });
+
+    expect(screen.getByText('The end is before the start')).toBeInTheDocument();
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[0]).toBeNull();
+  });
+
   it('runs no report while the end is before the start, and says so', () => {
     render(<ReportView />);
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-03-08' } });
