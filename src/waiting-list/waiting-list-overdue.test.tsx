@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import { getDefaultsFromConfigSchema } from '@openmrs/esm-framework';
 import { signInWith } from '../access/sign-in.test-helper';
 import { columnHeaders } from '../column-headers.test-helper';
+import { actIdIn } from '../patient-cell/patient-cell.test-helper';
 import { type Config, configSchema } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { waitingListRows } from './waiting-list.fixture';
@@ -37,7 +38,7 @@ function shown() {
     .map((tr) => {
       const cells = within(tr).getAllByRole('cell');
       return {
-        id: cells[headers.indexOf('ACT ID')].textContent,
+        id: actIdIn(cells[headers.indexOf('Patient')]),
         days: cells[headers.indexOf('Days pending')].textContent,
         overdue: tr.getAttribute('data-overdue') === 'true',
       };

@@ -5,6 +5,7 @@ import {
   DataTableSkeleton,
   InlineNotification,
   Pagination,
+  Search,
   Table,
   TableBody,
   TableCell,
@@ -41,6 +42,7 @@ import {
   useWaitingListFilters,
 } from './waiting-list-filters';
 import { FilterEmptyState, TableEmptyState } from '../table-filters/empty-state.component';
+import { PatientCell } from '../patient-cell/patient-cell.component';
 import styles from './waiting-list.scss';
 
 const waitingListFormEntryWorkspace = 'act-waiting-list-form-entry-workspace';
@@ -49,7 +51,7 @@ const reportText = (column: string) => (waiting: WaitingRow) => String(waiting.r
 
 // A column's sort value, urgency by its band, the most urgent first.
 const sortValues: Record<string, (waiting: WaitingRow) => SortValue> = {
-  actId: reportText('rhd_id'),
+  patient: reportText('full_name'),
   sex: reportText('sex'),
   age: ({ row }) => (row.age_years == null || row.age_years === '' ? null : Number(row.age_years)),
   dateOfBirth: ({ row }) => String(row.date_of_birth ?? '').slice(0, 10) || null,
@@ -82,10 +84,6 @@ export function WaitingListTable() {
     () => rankWaitingRows(filterWaitingList(rows, filters), urgencyBands),
     [rows, filters, urgencyBands],
   );
-  const [sort, setSort] = useState<ColumnSort | null>(null);
-  const sorted = useMemo(() => sortItems(ranked, sort, (waiting, key) => sortValues[key](waiting)), [ranked, sort]);
-  const pageKey = useMemo(() => ({ filters, sort }), [filters, sort]);
-  const { results, paginationProps } = usePagedRows(sorted, pageKey);
   const filterSelect = (key: keyof WaitingListFilters, label: string) => (
     <FilterSelect
       id={`waiting-list-${key}`}
@@ -101,40 +99,63 @@ export function WaitingListTable() {
     />
   );
   const text = (column: string) => (waiting: WaitingRow) => String(waiting.row[column] ?? '');
-  const columns: Array<{ key: string; header: string; text: (waiting: WaitingRow) => string; daysPending?: boolean }> =
-    [
-      { key: 'actId', header: t('actId', 'ACT ID'), text: text('rhd_id') },
-      { key: 'sex', header: getCoreTranslation('sex'), text: text('sex') },
-      { key: 'age', header: getCoreTranslation('age'), text: text('age_years') },
-      {
-        key: 'dateOfBirth',
-        header: t('dateOfBirth', 'Date of birth'),
-        text: (waiting) => {
-          const born = parseReportDate(waiting.row.date_of_birth);
-          return born ? formatDate(born, { time: false, noToday: true }) : '';
-        },
+  // The table shows the ACT ID in the Patient cell; the download and the search use this column.
+  const columns: Array<{
+    key: string;
+    header: string;
+    text: (waiting: WaitingRow) => string;
+    render?: (waiting: WaitingRow) => React.ReactNode;
+    daysPending?: boolean;
+  }> = [
+    {
+      key: 'patient',
+      header: t('patient', 'Patient'),
+      text: text('full_name'),
+      render: (waiting) => <PatientCell row={waiting.row} />,
+    },
+    { key: 'actId', header: t('actId', 'ACT ID'), text: text('rhd_id') },
+    { key: 'sex', header: getCoreTranslation('sex'), text: text('sex') },
+    { key: 'age', header: getCoreTranslation('age'), text: text('age_years') },
+    {
+      key: 'dateOfBirth',
+      header: t('dateOfBirth', 'Date of birth'),
+      text: (waiting) => {
+        const born = parseReportDate(waiting.row.date_of_birth);
+        return born ? formatDate(born, { time: false, noToday: true }) : '';
       },
-      { key: 'type', header: t('procedureType', 'Type'), text: text('procedure_type') },
-      { key: 'procedure', header: t('procedure', 'Procedure'), text: text('procedure_name') },
-      { key: 'urgency', header: t('urgency', 'Urgency'), text: (waiting) => urgencyText(text('urgency')(waiting)) },
-      {
-        key: 'daysPending',
-        header: t('daysPending', 'Days pending'),
-        text: (waiting) => String(waiting.daysPending ?? ''),
-        daysPending: true,
-      },
-      { key: 'district', header: getCoreTranslation('district'), text: text('district') },
-      {
-        key: 'contraindications',
-        header: t('contraindications', 'Contraindications'),
-        text: text('contraindications'),
-      },
-      {
-        key: 'suitableForRepair',
-        header: t('suitableForRepair', 'Suitable for repair'),
-        text: text('suitable_for_repair'),
-      },
-    ];
+    },
+    { key: 'type', header: t('procedureType', 'Type'), text: text('procedure_type') },
+    { key: 'procedure', header: t('procedure', 'Procedure'), text: text('procedure_name') },
+    { key: 'urgency', header: t('urgency', 'Urgency'), text: (waiting) => urgencyText(text('urgency')(waiting)) },
+    {
+      key: 'daysPending',
+      header: t('daysPending', 'Days pending'),
+      text: (waiting) => String(waiting.daysPending ?? ''),
+      daysPending: true,
+    },
+    { key: 'district', header: getCoreTranslation('district'), text: text('district') },
+    {
+      key: 'contraindications',
+      header: t('contraindications', 'Contraindications'),
+      text: text('contraindications'),
+    },
+    {
+      key: 'suitableForRepair',
+      header: t('suitableForRepair', 'Suitable for repair'),
+      text: text('suitable_for_repair'),
+    },
+  ];
+  const tableColumns = columns.filter((column) => column.key !== 'actId');
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const searched = needle
+    ? ranked.filter((waiting) => columns.some((column) => column.text(waiting).toLowerCase().includes(needle)))
+    : ranked;
+  const [sort, setSort] = useState<ColumnSort | null>(null);
+  const sorted = sortItems(searched, sort, (waiting, key) => sortValues[key](waiting));
+  // The page resets when another filter, order or search is shown, not when the rows reload.
+  const pageKey = useMemo(() => ({ filters, sort, query }), [filters, sort, query]);
+  const { results, paginationProps } = usePagedRows(sorted, pageKey);
 
   // Where the session location's kind cannot be read, opening on every clinic would show patients not its own.
   if (error || clinicKind === 'error') {
@@ -153,7 +174,7 @@ export function WaitingListTable() {
     return (
       <DataTableSkeleton
         role="progressbar"
-        columnCount={columns.length + 1}
+        columnCount={tableColumns.length + 1}
         rowCount={paginationProps.pageSize}
         zebra
         showHeader={false}
@@ -175,23 +196,32 @@ export function WaitingListTable() {
         {filterSelect('procedure', t('specificProcedure', 'Specific procedure'))}
         {filterSelect('urgency', t('urgency', 'Urgency'))}
       </div>
+      <Search
+        closeButtonLabelText={t('clearSearchInput', 'Clear search input')}
+        size="md"
+        className={styles.search}
+        labelText={t('searchThisList', 'Search this list')}
+        placeholder={t('searchThisList', 'Search this list')}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
       <div className={styles.actions}>
         <DownloadCsvButton
           name="waiting-list"
           list={`worklist:${t('waitingList', 'Procedural waiting list')}`}
           identifiers
-          filters={filters}
+          filters={needle ? { ...filters, search: query.trim() } : filters}
           headers={columns.map((column) => column.header)}
           rows={() => sorted.map((waiting) => columns.map((column) => column.text(waiting)))}
           disabled={!sorted.length}
         />
       </div>
-      {ranked.length ? (
+      {sorted.length ? (
         <div className={styles.tableContainer}>
           <Table size={desktop ? 'sm' : 'lg'} useZebraStyles>
             <TableHead>
               <TableRow>
-                {columns.map((column) => (
+                {tableColumns.map((column) => (
                   <TableHeader key={column.key} {...sortHeaderProps(sort, column.key, setSort)}>
                     {column.header}
                   </TableHeader>
@@ -202,9 +232,9 @@ export function WaitingListTable() {
             <TableBody>
               {results.map((waiting) => (
                 <TableRow key={String(waiting.row.recommendation_uuid)} data-overdue={waiting.overdue}>
-                  {columns.map((column) => (
+                  {tableColumns.map((column) => (
                     <TableCell key={column.header} data-days-pending={column.daysPending}>
-                      {column.text(waiting)}
+                      {column.render?.(waiting) ?? column.text(waiting)}
                     </TableCell>
                   ))}
                   <TableCell>
@@ -234,7 +264,7 @@ export function WaitingListTable() {
       ) : (
         <FilterEmptyState message={t('noWaitingListMatches', 'No recommendations to display')} />
       )}
-      {ranked.length > 0 && <Pagination {...paginationProps} />}
+      {sorted.length > 0 && <Pagination {...paginationProps} />}
     </>
   );
 }

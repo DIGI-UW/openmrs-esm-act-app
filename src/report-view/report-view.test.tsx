@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { getDefaultsFromConfigSchema } from '@openmrs/esm-framework';
 import { type Config, configSchema } from '../config-schema';
 import { signInWith } from '../access/sign-in.test-helper';
+import { sortedColumns } from '../column-headers.test-helper';
 import { type ClinicLimit, useClinicLimit } from '../clinic-limit';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import ReportView from './report-view.component';
@@ -82,8 +83,12 @@ describe('ReportView', () => {
 
     await user.click(screen.getByRole('button', { name: /Encounter count/ }));
     expect(bodyIds()).toEqual(['rhd00003', 'rhd00001', 'rhd00002']);
+    expect(sortedColumns()).toEqual([['Encounter count', 'ascending']]);
     await user.click(screen.getByRole('button', { name: /Encounter count/ }));
     expect(bodyIds()).toEqual(['rhd00002', 'rhd00001', 'rhd00003']);
+    expect(sortedColumns()).toEqual([['Encounter count', 'descending']]);
+    await user.click(screen.getByRole('button', { name: /Encounter count/ }));
+    expect(sortedColumns()).toEqual([]);
   });
 
   it('narrows the rows by a search of any column, and the CSV holds those rows in the order shown', async () => {

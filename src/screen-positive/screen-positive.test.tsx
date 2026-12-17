@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { atSessionLocation, signInWith } from '../access/sign-in.test-helper';
-import { columnHeaders } from '../column-headers.test-helper';
+import { columnHeaders, sortedColumns } from '../column-headers.test-helper';
 import { layouts, setLayout, tableSkeleton } from '../table-skeleton.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { downloadCsv } from '../table-filters/csv';
@@ -84,10 +84,13 @@ describe('Diagnosis to confirm', () => {
 
     await sortBy('Screened');
     expect(shownNames().filter((name) => name.startsWith('Patient'))).toEqual(['Patient 3', 'Patient 1', 'Patient 2']);
+    expect(sortedColumns()).toEqual([['Screened', 'ascending']]);
     await sortBy('Screened');
     expect(shownNames().filter((name) => name.startsWith('Patient'))).toEqual(['Patient 2', 'Patient 1', 'Patient 3']);
+    expect(sortedColumns()).toEqual([['Screened', 'descending']]);
     await sortBy('Screened');
     expect(shownNames().filter((name) => name.startsWith('Patient'))).toEqual(['Patient 1', 'Patient 2', 'Patient 3']);
+    expect(sortedColumns()).toEqual([]);
   });
 
   it("opens on the patients of the session's primary care clinic", async () => {

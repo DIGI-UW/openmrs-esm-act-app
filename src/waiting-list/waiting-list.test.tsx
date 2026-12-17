@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { signInWith } from '../access/sign-in.test-helper';
-import { columnHeaders } from '../column-headers.test-helper';
+import { columnHeaders, sortedColumns } from '../column-headers.test-helper';
+import { actIdIn } from '../patient-cell/patient-cell.test-helper';
 import { layouts, setLayout, tableSkeleton } from '../table-skeleton.test-helper';
 import { useReportDataset } from '../reports/report-dataset.resource';
 import { waitingListRows } from './waiting-list.fixture';
@@ -30,13 +31,14 @@ describe('Procedural waiting list', () => {
     await signInWith(['App: act.waitingList']);
   });
 
-  it("lists each open recommendation with its patient's ACT ID, sex, age, type, procedure, urgency, district, contraindications and repair suitability", () => {
+  it("lists each open recommendation with its patient's name and ACT ID, sex, age, type, procedure, urgency, district, contraindications and repair suitability", () => {
     dataset({ rows: waitingListRows });
 
     render(<WaitingList />);
 
     const headers = columnHeaders();
-    expect(headers.slice(0, 7)).toEqual(['ACT ID', 'Sex', 'Age', 'Date of birth', 'Type', 'Procedure', 'Urgency']);
+    expect(headers.slice(0, 7)).toEqual(['Patient', 'Sex', 'Age', 'Date of birth', 'Type', 'Procedure', 'Urgency']);
+    expect(headers).not.toContain('ACT ID');
     expect(headers).toEqual(expect.arrayContaining(['District', 'Contraindications', 'Suitable for repair']));
     const cells = (id: string) =>
       Object.fromEntries(
@@ -45,7 +47,7 @@ describe('Procedural waiting list', () => {
           .map((cell, i) => [headers[i], cell.textContent]),
       );
     expect(cells('rhd00001')).toMatchObject({
-      'ACT ID': 'rhd00001',
+      Patient: 'Patient 1rhd00001',
       Sex: 'F',
       Age: '10',
       'Date of birth': '15-Mar-2016',
@@ -63,7 +65,7 @@ describe('Procedural waiting list', () => {
       screen
         .getAllByRole('row')
         .slice(1)
-        .map((row) => within(row).getAllByRole('cell')[0].textContent);
+        .map((row) => actIdIn(within(row).getAllByRole('cell')[0]));
     const sortBy = (header: string) => userEvent.click(screen.getByRole('button', { name: new RegExp(`^${header}`) }));
     const rows = [
       { ...waitingListRows[0], rhd_id: 'a', age_years: 100, date_of_birth: '2000-02-01', date_added: '2026-09-01' },
@@ -78,12 +80,16 @@ describe('Procedural waiting list', () => {
 
       await sortBy('Age');
       expect(shownIds()).toEqual(['b', 'c', 'a']);
+      expect(sortedColumns()).toEqual([['Age', 'ascending']]);
       await sortBy('Age');
       expect(shownIds()).toEqual(['a', 'c', 'b']);
+      expect(sortedColumns()).toEqual([['Age', 'descending']]);
       await sortBy('Age');
       expect(shownIds()).toEqual(ranked);
+      expect(sortedColumns()).toEqual([]);
       await sortBy('Date of birth');
       expect(shownIds()).toEqual(['c', 'a', 'b']);
+      expect(sortedColumns()).toEqual([['Date of birth', 'ascending']]);
     });
 
     it('sorts by days pending, the most pending last when ascending', async () => {
@@ -94,6 +100,29 @@ describe('Procedural waiting list', () => {
 
       expect(shownIds()[2]).toBe('b');
     });
+
+    it("sorts by the patient's name", async () => {
+      const named = rows.map((row, i) => ({ ...row, full_name: ['Zawadi Okello', 'Amina Akello', 'Moses Opio'][i] }));
+      dataset({ rows: named });
+      render(<WaitingList />);
+
+      await sortBy('Patient');
+
+      expect(shownIds()).toEqual(['b', 'c', 'a']);
+    });
+  });
+
+  it("links each patient's name to their chart, with the ACT ID beneath it", () => {
+    dataset({ rows: waitingListRows });
+
+    render(<WaitingList />);
+
+    const patientCell = within(screen.getByRole('row', { name: /rhd00002\b/ })).getAllByRole('cell')[0];
+    expect(patientCell).toHaveTextContent(/^Patient 2rhd00002$/);
+    expect(within(patientCell).getByRole('link', { name: 'Patient 2' })).toHaveAttribute(
+      'href',
+      '/openmrs/spa/patient/patient-2/chart',
+    );
   });
 
   it('keeps filtering by the configured name of an urgency band when it is shown translated, in its column and its filter alike', async () => {
@@ -155,19 +184,16 @@ describe('Procedural waiting list', () => {
     expect(screen.getByText('Could not load the procedural waiting list')).toBeInTheDocument();
   });
 
-  it.each(layouts)(
-    'loads as a table skeleton of a page of large rows on $layout',
-    ({ layout, size }) => {
-      setLayout(layout);
-      dataset({ isLoading: true });
-      const { rerender } = render(<WaitingList />);
+  it.each(layouts)('loads as a table skeleton of a page of large rows on $layout', ({ layout, size }) => {
+    setLayout(layout);
+    dataset({ isLoading: true });
+    const { rerender } = render(<WaitingList />);
 
-      const { skeleton, rows, columns } = tableSkeleton();
-      expect({ rows, columns }).toEqual({ rows: 10, columns: 12 });
-      expect(skeleton).toHaveClass('cds--data-table--lg');
-      dataset({ rows: waitingListRows });
-      rerender(<WaitingList />);
-      expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);
-    },
-  );
+    const { skeleton, rows, columns } = tableSkeleton();
+    expect({ rows, columns }).toEqual({ rows: 10, columns: 12 });
+    expect(skeleton).toHaveClass('cds--data-table--lg');
+    dataset({ rows: waitingListRows });
+    rerender(<WaitingList />);
+    expect(screen.getByRole('table')).toHaveClass(`cds--data-table--${size}`);
+  });
 });
