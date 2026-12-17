@@ -237,6 +237,60 @@ describe('RunCharts', () => {
     expect(asks()[0]?.points).toBe('week');
   });
 
+  it('asks for days at once for a From given alone, and keeps Day while the first answer fails', () => {
+    window.history.replaceState({}, '', '/home/act-run-charts?points=day&from=2026-12-01');
+    const failed = Object.assign(new Error('Server responded with 500'), { response: { status: 500 } });
+    vi.mocked(useRunChart).mockImplementation(
+      (params) => ({ ...(answer([]) as object), error: params ? failed : undefined }) as never,
+    );
+    render(<RunCharts />);
+
+    expect(asks()[0]).toMatchObject({ startDate: '2026-12-01', endDate: '', points: 'day' });
+    expect(asks().every((params) => params?.points === 'day')).toBe(true);
+    expect(screen.getByText('Could not load the run chart')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Day' })).toBeEnabled();
+  });
+
+  it('charts weeks, without Day, when ACT Core refuses days from a From given alone as too long', async () => {
+    window.history.replaceState({}, '', '/home/act-run-charts?points=day&from=2026-01-01');
+    const tooLong = Object.assign(new Error('Server responded with 400'), {
+      response: { status: 400 },
+      responseBody: {
+        error: {
+          message: 'Invalid Submission',
+          globalErrors: [{ code: 'actcore.runChart', message: 'points=day is for a range of up to 92 days' }],
+        },
+      },
+    });
+    vi.mocked(useRunChart).mockImplementation(
+      (params) =>
+        (params?.points === 'day'
+          ? { ...(answer([]) as object), error: tooLong }
+          : { ...answer(params ? series(60, 70, 80) : []), startDate: '2026-01-01', endDate: '2026-12-18' }) as never,
+    );
+    render(<RunCharts />);
+
+    await waitFor(() => expect(asks().at(-1)).toMatchObject({ startDate: '2026-01-01', endDate: '', points: 'week' }));
+    expect(screen.getByRole('tab', { name: 'Day' })).toBeDisabled();
+    expect(screen.queryByText('Could not load the run chart')).not.toBeInTheDocument();
+  });
+
+  it('says the range runs backwards when ACT Core finds a From given alone after its today', async () => {
+    window.history.replaceState({}, '', '/home/act-run-charts?from=2027-03-01');
+    const after = Object.assign(new Error('Server responded with 400'), {
+      response: { status: 400 },
+      responseBody: { error: { message: '[startDate is after endDate]' } },
+    });
+    vi.mocked(useRunChart).mockImplementation(
+      (params) => ({ ...(answer([]) as object), error: params ? after : undefined }) as never,
+    );
+    render(<RunCharts />);
+
+    expect(await screen.findByText('The end is before the start')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load the run chart')).not.toBeInTheDocument();
+    expect(asks().at(-1)).toBeNull();
+  });
+
   it('shows each of the eight metrics as a tile with its latest value and its change', () => {
     render(<RunCharts />);
 
