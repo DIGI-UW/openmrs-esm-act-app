@@ -16,7 +16,7 @@ import {
 import { ArrowLeftIcon, CloseIcon, formatDate, getCoreTranslation, useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
-import { useReportDate } from '../reports/report-date';
+import { reportDateParam } from '../reports/report-date';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
 import { usePagedRows } from '../table-filters/paged-rows';
 import {
@@ -73,10 +73,9 @@ export function DashboardFigure({
   const { dashboard, careCascade } = useConfig<Config>();
   const today = dayjs().format('YYYY-MM-DD');
   const filtered = Boolean(category) && takesCategory(figure);
-  const reportDate = useReportDate();
   const params = useMemo(
-    () => ({ endDate: reportDate(asOf), ...scope, ...figureParams(figure), ...(filtered && { category }) }),
-    [reportDate, asOf, scope, figure, filtered, category],
+    () => ({ endDate: reportDateParam(asOf), ...scope, ...figureParams(figure), ...(filtered && { category }) }),
+    [asOf, scope, figure, filtered, category],
   );
   const { counted, countParams, pending: limitPending } = useCountParams(params);
   const failed = Boolean(categoryFailed) && takesCategory(figure);

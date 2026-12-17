@@ -99,8 +99,8 @@ const SCREENING = '8b257a0c-7e96-5a01-9672-975cae3b0419';
 const DIAGNOSES = '6ddf6b36-2789-4733-8433-a877d54795cf';
 
 let today: string;
-// What the requests send for today: the moment, which the server reads on its own clock.
-let now: string;
+// What the requests ask for today: the moment of the request, which the server reads on its own clock.
+const now = 'now';
 
 const EMERGENT = '1: emergent (24 hours)';
 const URGENT = '2: urgent (60 days/2 months)';
@@ -355,7 +355,6 @@ describe('Dashboard', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date());
     today = dayjs().format('YYYY-MM-DD');
-    now = dayjs().format();
     window.history.replaceState(null, '', '/openmrs/spa/home/act-dashboard');
     window.localStorage.removeItem('act.dashboard.collapsed');
     window.getOpenmrsSpaBase = () => '/openmrs/spa/';
@@ -2364,7 +2363,7 @@ describe('Dashboard', () => {
     let yearBack: string;
 
     beforeEach(() => {
-      yearBack = dayjs().subtract(364, 'day').format();
+      yearBack = 'now-364-day';
     });
 
     it('counts the patients registered in the 365 days to the date, and says it counts registrations, not screening', async () => {

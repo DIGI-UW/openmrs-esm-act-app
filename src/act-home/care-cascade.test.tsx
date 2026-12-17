@@ -106,7 +106,6 @@ describe('CareCascade', () => {
     ['a location of neither kind', [], 'head-office', {}],
     ['a cardiac clinic that is not theirs', ['RHD Tertiary'], 'uhi', { cardiacClinic: 'uhi' }],
   ])("counts only a limited administrator's clinics at %s", async (_, tags, uuid, scope) => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-28T10:30:00Z') });
     dataset({ rows: cascade });
     await limitedTo('acimi');
     atSessionLocation('Somewhere', tags, uuid);
@@ -114,10 +113,9 @@ describe('CareCascade', () => {
     render(<CareCascade />);
 
     await screen.findAllByTestId('cascade-step');
-    vi.useRealTimers();
     expect(mockUseReportDataset.mock.lastCall).toEqual([
       careCascadeReport(),
-      { endDate: '2026-09-28T10:30:00+00:00', ...scope, clinics: 'acimi' },
+      { endDate: 'now', ...scope, clinics: 'acimi' },
     ]);
   });
 
@@ -210,7 +208,7 @@ describe('CareCascade', () => {
     expect(widths).toEqual(['100%', '85%', '55%', '45%', '0%']);
   });
 
-  it("evaluates the configured report as of now, with the browser's offset, so the server counts to its own today", () => {
+  it('evaluates the configured report as of now, which the server counts to its own today', () => {
     vi.useFakeTimers({ now: new Date(2026, 8, 28, 10, 30) });
     dataset({ rows: cascade });
 
@@ -219,7 +217,7 @@ describe('CareCascade', () => {
     vi.useRealTimers();
     const [report, params] = mockUseReportDataset.mock.calls.at(-1);
     expect(report).toBe('9c6751ae-65fc-5f25-9aa6-8c65cb1dff68');
-    expect(params.endDate).toBe('2026-09-28T10:30:00+00:00');
+    expect(params.endDate).toBe('now');
   });
 
   it('evaluates the report set in the config', async () => {

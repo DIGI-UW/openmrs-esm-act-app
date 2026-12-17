@@ -40,7 +40,7 @@ import { useClinics } from '../programme-report/clinics.resource';
 import { ClinicFilters } from '../programme-report/programme-report.component';
 import { useProgrammeScope } from '../programme-report/programme-scope';
 import { type ReportRow, useReportDataset } from '../reports/report-dataset.resource';
-import { useReportDate } from '../reports/report-date';
+import { reportDateParam } from '../reports/report-date';
 import { urlWithFilters, useUrlFilters } from '../table-filters/url-filters';
 import { type DiseaseCategory, useDiseaseCategories } from './disease-categories.resource';
 import {
@@ -553,8 +553,7 @@ function Figures({
 }) {
   const { t } = useTranslation();
   const { careCascade, dashboard } = useConfig<Config>();
-  const reportDate = useReportDate();
-  const params = useMemo(() => ({ endDate: reportDate(asOf), ...scope }), [reportDate, asOf, scope]);
+  const params = useMemo(() => ({ endDate: reportDateParam(asOf), ...scope }), [asOf, scope]);
   const clinics = useClinicNames(scope);
   const clinic = [clinics.cardiac, clinics.primaryCare].filter(Boolean).join(', ') || null;
 
@@ -1275,14 +1274,13 @@ function ScreeningFromRegistrations({
   const end = chosen.end ?? asOf;
   const picked = chosen.start && chosen.start <= end ? chosen.start : '';
   const start = picked || dayjs(end).subtract(364, 'day').format('YYYY-MM-DD');
-  const reportDate = useReportDate();
   const params = useMemo(
     () => ({
-      startDate: picked ? reportDate(picked) : reportDate(end, [364, 'day']),
-      endDate: reportDate(end),
+      startDate: picked ? reportDateParam(picked) : reportDateParam(end, [364, 'day']),
+      endDate: reportDateParam(end),
       ...scope,
     }),
-    [reportDate, picked, end, scope],
+    [picked, end, scope],
   );
   const { counted, countParams, pending } = useCountParams(params);
   const report = useReportDataset(counted ? dashboard.screeningReport : null, countParams);
@@ -1650,7 +1648,7 @@ export default function Dashboard() {
     urlKeys,
     sessionScope.status === 'ready' ? sessionScope.params : sessionScope.status === 'error' ? {} : 'pending',
   );
-  // A plain date, as a zoned midnight reads as the day before on a server behind the browser's time zone.
+  // The browser's day; while it is today, the reports are asked as of now (reportDateParam).
   const today = dayjs().format('YYYY-MM-DD');
   const asOf = url.asOf || today;
   const setAsOf = (day: string) => setUrl({ asOf: day === today ? '' : day });

@@ -7,7 +7,7 @@ import { type Config } from '../config-schema';
 import { useCountParams } from '../dashboard/dashboard-figure';
 import { useProgrammeScope } from '../programme-report/programme-scope';
 import { useReportDataset } from '../reports/report-dataset.resource';
-import { useReportDate } from '../reports/report-date';
+import { reportDateParam } from '../reports/report-date';
 import { useSessionClinicScope } from '../session-clinic';
 import { ActHomeCard } from './act-home-card.component';
 import { cascadeSteps } from './care-cascade-steps';
@@ -31,15 +31,14 @@ export function CareCascadeCard({
   const { t } = useTranslation();
   const { careCascade } = useConfig<Config>();
   const today = useMemo(() => dayjs().startOf('day'), []);
-  const reportDate = useReportDate();
   const { cardiacClinic, primaryCareClinic } = scope ?? {};
   const params = useMemo(
     () => ({
-      endDate: reportDate(),
+      endDate: reportDateParam(),
       ...(cardiacClinic && { cardiacClinic }),
       ...(primaryCareClinic && { primaryCareClinic }),
     }),
-    [reportDate, cardiacClinic, primaryCareClinic],
+    [cardiacClinic, primaryCareClinic],
   );
   const { counted, countParams, pending } = useCountParams(params);
   const report = useReportDataset(scope && counted ? careCascade.report : null, countParams);

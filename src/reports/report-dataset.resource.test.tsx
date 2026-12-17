@@ -47,6 +47,35 @@ describe('useReportDataset', () => {
     expect(new URL(url, 'http://host').searchParams.get('startDate')).toBe('2026-01-01');
   });
 
+  it('sends an as-of-now date as the moment of the request, with the offset, and keeps the cache key across mounts', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T20:30:00Z') });
+    respond(() => evaluated(rows));
+    const cache = new Map();
+
+    const { result: first, unmount } = renderDataset(
+      waitingListUuid,
+      { startDate: 'now-12-month', endDate: 'now', clinic: 'now' },
+      cache,
+    );
+    await waitFor(() => expect(first.current.isLoading).toBe(false));
+    unmount();
+    vi.setSystemTime(new Date('2026-12-16T20:31:00Z'));
+    const { result: second } = renderDataset(
+      waitingListUuid,
+      { startDate: 'now-12-month', endDate: 'now', clinic: 'now' },
+      cache,
+    );
+
+    expect(second.current.rows).toEqual(rows);
+    await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
+    vi.useRealTimers();
+    const sent = mockOpenmrsFetch.mock.calls.map(([url]) => new URL(url, 'http://host').searchParams);
+    expect(sent.map((query) => [query.get('startDate'), query.get('endDate'), query.get('clinic')])).toEqual([
+      ['2025-12-16T20:30:00+00:00', '2026-12-16T20:30:00+00:00', 'now'],
+      ['2025-12-16T20:31:00+00:00', '2026-12-16T20:31:00+00:00', 'now'],
+    ]);
+  });
+
   it('finds a report by its exact name among the reports whose names contain it', async () => {
     respond((url) =>
       url.includes('/reportDefinition')

@@ -122,15 +122,10 @@ describe('ReportView', () => {
     expect(screen.getByText('Could not load the report')).toBeInTheDocument();
   });
 
-  it("asks the dataset for the twelve months to now by default, as moments with the browser's offset", () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T20:30:00Z') });
+  it('asks the dataset for the twelve months to now by default', () => {
     render(<ReportView />);
-    vi.useRealTimers();
 
-    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({
-      startDate: '2025-12-16T20:30:00+00:00',
-      endDate: '2026-12-16T20:30:00+00:00',
-    });
+    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({ startDate: 'now-12-month', endDate: 'now' });
   });
 
   it('asks for the days picked as YYYY-MM-DD, and logs the CSV with days', () => {

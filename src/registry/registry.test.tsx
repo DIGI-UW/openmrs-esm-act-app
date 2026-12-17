@@ -99,7 +99,7 @@ describe('Registry', () => {
     expect(ageSex(/Patient 3\b/)).toBe('');
   });
 
-  it("evaluates the configured report over every enrolment up to now, with the browser's offset", () => {
+  it('evaluates the configured report over every enrolment up to now', () => {
     vi.useFakeTimers({ now: new Date(2026, 8, 29, 10) });
     dataset({ rows: registryRows });
 
@@ -108,7 +108,7 @@ describe('Registry', () => {
     vi.useRealTimers();
     expect(mockUseReportDataset).toHaveBeenLastCalledWith('f1a2b3c4-d5e6-7890-abcd-ef1234567890', {
       startDate: '1900-01-01',
-      endDate: '2026-09-29T10:00:00+00:00',
+      endDate: 'now',
     });
   });
 

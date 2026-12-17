@@ -2,14 +2,13 @@ import { useMemo } from 'react';
 import { useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { type ReportRow, useReportDataset } from '../reports/report-dataset.resource';
-import { useReportDate } from '../reports/report-date';
+import { reportDateParam } from '../reports/report-date';
 import { useSessionClinicScope } from '../session-clinic';
 
 /** The registry report's rows: every patient on the registry, as the Registry and the worklists show them. */
 export function useRegistryReport(enabled = true) {
   const { registry } = useConfig<Config>();
-  const reportDate = useReportDate();
-  const params = useMemo(() => ({ startDate: '1900-01-01', endDate: reportDate() }), [reportDate]);
+  const params = useMemo(() => ({ startDate: '1900-01-01', endDate: reportDateParam() }), []);
   return useReportDataset(enabled ? registry.report : null, params);
 }
 

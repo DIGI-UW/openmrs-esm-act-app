@@ -25,7 +25,7 @@ import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { useClinicLimit } from '../clinic-limit';
 import { type Config } from '../config-schema';
 import { useReportDataset } from '../reports/report-dataset.resource';
-import { useReportDate } from '../reports/report-date';
+import { reportDateParam } from '../reports/report-date';
 import { sortHeaderProps, sortItems, type ColumnSort } from '../table-filters/column-sort';
 import { DownloadCsvButton } from '../table-filters/download-csv-button.component';
 import { TableEmptyState } from '../table-filters/empty-state.component';
@@ -49,13 +49,13 @@ export default function ReportView() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ColumnSort | null>(null);
   const backwards = dayjs(startDate).isAfter(endDate, 'day');
-  const reportDate = useReportDate();
   const params = useMemo(
     () => ({
-      startDate: startDate === defaultStart ? reportDate(undefined, [12, 'month']) : reportDate(isoDate(startDate)),
-      endDate: reportDate(isoDate(endDate)),
+      startDate:
+        startDate === defaultStart ? reportDateParam(undefined, [12, 'month']) : reportDateParam(isoDate(startDate)),
+      endDate: reportDateParam(isoDate(endDate)),
     }),
-    [reportDate, defaultStart, startDate, endDate],
+    [defaultStart, startDate, endDate],
   );
   const dataset = useReportDataset(entry && !backwards ? entry.report : null, params);
   const { columns } = dataset;

@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
 import { limitRows, useClinicLimit } from '../clinic-limit';
 import { isUuid } from '../uuid';
+import { resolveReportDate } from './report-date';
 
 export interface ReportColumn {
   name: string;
@@ -15,6 +16,8 @@ export type ReportRow = Record<string, unknown>;
 interface EvaluatedReport {
   dataSets: Array<{ metadata: { columns: Array<ReportColumn> }; rows: Array<ReportRow> }>;
 }
+
+const dateParams = ['startDate', 'endDate'];
 
 /** reportDefinition?q matches names containing the text, so the exact name is picked from its hits. */
 async function findReportUuid(name: string) {
@@ -31,7 +34,12 @@ async function findReportUuid(name: string) {
 async function evaluateReport(reportUuidOrName: string, params: Record<string, string>) {
   const uuid = isUuid(reportUuidOrName) ? reportUuidOrName : await findReportUuid(reportUuidOrName);
   const { data } = await openmrsFetch<EvaluatedReport>(
-    `${restBaseUrl}/reportingrest/reportdata/${uuid}?${new URLSearchParams(params)}`,
+    `${restBaseUrl}/reportingrest/reportdata/${uuid}?${new URLSearchParams(
+      Object.entries(params).map(([name, value]) => [
+        name,
+        dateParams.includes(name) ? resolveReportDate(value) : value,
+      ]),
+    )}`,
   );
   return data.dataSets[0];
 }

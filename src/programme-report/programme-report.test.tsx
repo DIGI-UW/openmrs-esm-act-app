@@ -160,7 +160,7 @@ describe('Reports', () => {
     ]);
     expect(screen.getByRole('heading', { name: 'Care cascade' })).toBeInTheDocument();
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format(),
+      endDate: 'now',
       primaryCareClinic: 'session-location',
     });
   });
@@ -172,7 +172,7 @@ describe('Reports', () => {
     await screen.findAllByTestId('cascade-step');
 
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format(),
+      endDate: 'now',
       cardiacClinic: 'session-location',
     });
     expect(screen.queryByRole('link', { name: /Report/ })).not.toBeInTheDocument();
@@ -263,7 +263,7 @@ describe('Reports', () => {
 
       await screen.findAllByTestId('cascade-step');
       expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-        endDate: dayjs().format(),
+        endDate: 'now',
         ...scope,
         clinics: uuids.join(','),
       });
@@ -291,7 +291,7 @@ describe('Reports', () => {
     renderPage();
 
     await screen.findAllByTestId('cascade-step');
-    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({ endDate: dayjs().format() });
+    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({ endDate: 'now' });
   });
 
   it("counts the care cascade over a limited administrator's clinics at the clinics they choose", async () => {
@@ -304,7 +304,7 @@ describe('Reports', () => {
 
     await waitFor(() => expect(reportCalls(cascadeUuid()).at(-1)[1]).toHaveProperty('primaryCareClinic', 'acimi'));
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format(),
+      endDate: 'now',
       cardiacClinic: 'session-location',
       primaryCareClinic: 'acimi',
       clinics: 'acimi',

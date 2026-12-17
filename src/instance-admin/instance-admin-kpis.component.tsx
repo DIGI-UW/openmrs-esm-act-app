@@ -5,7 +5,7 @@ import { useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { type Figure, FigureTiles } from '../figure-tiles/figure-tiles.component';
 import { useReportDataset, type ReportRow } from '../reports/report-dataset.resource';
-import { useReportDate } from '../reports/report-date';
+import { reportDateParam } from '../reports/report-date';
 
 const sum = (reportRows: Array<ReportRow>, column: string) =>
   reportRows.reduce((total, row) => total + Number(row[column] ?? 0), 0);
@@ -45,8 +45,7 @@ export function InstanceAdminKpis() {
     }),
     [],
   );
-  const reportDate = useReportDate();
-  const week = useMemo(() => ({ startDate: reportDate(undefined, [6, 'day']), endDate: reportDate() }), [reportDate]);
+  const week = useMemo(() => ({ startDate: reportDateParam(undefined, [6, 'day']), endDate: reportDateParam() }), []);
   const programme = useReportDataset(programmeReport.report, month);
   const counts = useReportDataset(instanceAdminKpis.report, week);
   const row = counts.rows[0];
