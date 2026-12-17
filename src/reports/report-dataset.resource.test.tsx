@@ -47,6 +47,40 @@ describe('useReportDataset', () => {
     expect(new URL(url, 'http://host').searchParams.get('startDate')).toBe('2026-01-01');
   });
 
+  it("gives the server's today and the days the report was evaluated for, as the server wrote them", async () => {
+    // At 23:30 on the 17th in Kiritimati it is still the 16th in UTC, the zone the tests run in.
+    respond(() => ({
+      ...evaluated(rows),
+      context: {
+        parameterValues: { startDate: '2026-12-11T00:00:00.000+1400', endDate: '2026-12-17T00:00:00.000+1400' },
+        contextValues: { start_of_today: '2026-12-17T00:00:00.000+1400', now: '2026-12-17T23:30:00.000+1400' },
+      },
+    }));
+
+    const { result } = renderDataset(waitingListUuid);
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current).toMatchObject({ today: '2026-12-17', startDate: '2026-12-11', endDate: '2026-12-17' });
+    const query = new URL(mockOpenmrsFetch.mock.calls[0][0], 'http://host').searchParams;
+    expect(query.has('endDate')).toBe(false);
+    expect(query.has('startDate')).toBe(false);
+  });
+
+  it("follows the server's today when the report is evaluated again past midnight, keeping each answer's own day", async () => {
+    let day = '2026-12-17';
+    respond(() => ({
+      ...evaluated(rows),
+      context: { parameterValues: { endDate: `${day}T00:00:00.000+1400` }, contextValues: {} },
+    }));
+    const { result } = renderDataset(waitingListUuid);
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-17'));
+
+    day = '2026-12-18';
+    await result.current.mutate();
+
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-18'));
+  });
+
   it('finds a report by its exact name among the reports whose names contain it', async () => {
     respond((url) =>
       url.includes('/reportDefinition')

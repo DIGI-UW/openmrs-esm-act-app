@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineNotification, SkeletonText } from '@carbon/react';
 import { formatDate, parseDate, useConfig } from '@openmrs/esm-framework';
@@ -18,7 +17,7 @@ import styles from './run-charts.scss';
 
 /**
  * The Dashboard's run charts card: the default metric at the primary care clinic chosen, else the cardiac clinic, else
- * every clinic, over the 12 months to the Dashboard's Figures as of date. A limited administrator gets their own
+ * every clinic, over the 12 months to the Dashboard's Figures as of date, or to the server's today when it has none. A limited administrator gets their own
  * clinic, as every clinic's row cannot be limited.
  */
 export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; asOf: string }) {
@@ -39,11 +38,12 @@ export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; a
     : {
         metric: defaultMetric,
         clinic: clinic || null,
-        startDate: dayjs(asOf).subtract(12, 'month').format('YYYY-MM-DD'),
+        startDate: '',
         endDate: asOf,
         points: defaultPeriod,
       };
-  const isPast = asOf < dayjs().format('YYYY-MM-DD');
+  // The Dashboard leaves its day empty for the server's today.
+  const isPast = Boolean(asOf);
   const chart = useRunChart(params);
   const held = withValue(chart.points);
   const median = held.length >= MIN_POINTS_FOR_MEDIAN && !accumulates(defaultMetric) ? chart.median : null;
@@ -56,10 +56,10 @@ export function RunChartCard({ scope, asOf }: { scope: Record<string, string>; a
   if (clinic) {
     query.set('clinic', clinic);
   }
-  if (isPast) {
+  if (isPast && chart.startDate && chart.endDate) {
     // The page opens on the Dashboard's range; its own default is the 12 months to today.
-    query.set('from', dayjs(asOf).subtract(12, 'month').format('YYYY-MM-DD'));
-    query.set('to', asOf);
+    query.set('from', chart.startDate);
+    query.set('to', chart.endDate);
   }
 
   let body: React.ReactNode;

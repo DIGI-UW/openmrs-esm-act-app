@@ -122,22 +122,29 @@ describe('ReportView', () => {
     expect(screen.getByText('Could not load the report')).toBeInTheDocument();
   });
 
-  it('asks the dataset for plain YYYY-MM-DD dates, twelve months back to today by default', () => {
+  it("leaves the dates to the server by default, and names the range it answered for, not the browser's", () => {
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17' });
+
     render(<ReportView />);
 
-    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({
-      startDate: dayjs().subtract(12, 'month').format('YYYY-MM-DD'),
-      endDate: dayjs().format('YYYY-MM-DD'),
-    });
+    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({});
+    expect(csv.props).toMatchObject({ filters: { startDate: '2025-12-17', endDate: '2026-12-17' } });
+  });
+
+  it('sends a date picked as plain YYYY-MM-DD, leaving the other to the server', () => {
+    render(<ReportView />);
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-03-08' } });
+
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)[1]).toEqual({ endDate: '2026-03-08' });
   });
 
   it('runs no report while the end is before the start, and says so', () => {
     render(<ReportView />);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-03-08' } });
     vi.mocked(useReportDataset).mockClear();
 
-    fireEvent.change(screen.getByLabelText('To'), {
-      target: { value: dayjs().subtract(2, 'year').format('YYYY-MM-DD') },
-    });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2025-03-08' } });
 
     expect(screen.getByText('The end is before the start')).toBeInTheDocument();
     expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[0]).toBeNull();

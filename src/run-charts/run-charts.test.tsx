@@ -60,15 +60,15 @@ describe('RunCharts', () => {
     window.history.replaceState({}, '', '/home/act-run-charts');
   });
 
-  it('opens on a chosen metric, in weeks, over the last 12 months, for every clinic', () => {
+  it("opens on a chosen metric, in weeks, over the 12 months to the server's today, for every clinic", () => {
     render(<RunCharts />);
 
     const [first] = asks();
     expect(first).toEqual({
       metric: 'active_registrants_seen_last_7_months',
       clinic: null,
-      startDate: dayjs().subtract(12, 'month').format('YYYY-MM-DD'),
-      endDate: dayjs().format('YYYY-MM-DD'),
+      startDate: '',
+      endDate: '',
       points: 'week',
     });
     expect(screen.getByRole('heading', { name: /Retained in care.*All clinics/ })).toBeInTheDocument();

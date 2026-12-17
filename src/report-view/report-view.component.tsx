@@ -42,15 +42,21 @@ export default function ReportView() {
   const limit = useClinicLimit();
   const id = useMemo(() => new URLSearchParams(window.location.search).get('report'), []);
   const entry = reportsFor(reportCatalogue, limit).find((candidate) => candidate.id === id);
-  const [startDate, setStartDate] = useState(() => dayjs().subtract(12, 'month').toDate());
-  const [endDate, setEndDate] = useState(() => new Date());
+  // The days picked, as YYYY-MM-DD; until one is, the report's default: the server's today, and the 12 months to the end.
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ColumnSort | null>(null);
-  const backwards = dayjs(startDate).isAfter(endDate, 'day');
-  // Plain dates, as a zoned midnight reads as the day before on a server behind the browser's time zone.
-  const params = useMemo(() => ({ startDate: isoDate(startDate), endDate: isoDate(endDate) }), [startDate, endDate]);
-  const dataset = useReportDataset(entry && !backwards ? entry.report : null, params);
+  const params = useMemo(
+    () => ({ ...(startDate && { startDate }), ...(endDate && { endDate }) }),
+    [startDate, endDate],
+  );
+  const pickedBackwards = Boolean(startDate && endDate && startDate > endDate);
+  const dataset = useReportDataset(entry && !pickedBackwards ? entry.report : null, params);
   const { columns } = dataset;
+  const shownStart = startDate || dataset.startDate;
+  const shownEnd = endDate || dataset.endDate;
+  const backwards = pickedBackwards || Boolean(shownStart && shownEnd && shownStart > shownEnd);
 
   const visible = useMemo(() => {
     if (!entry) {
@@ -155,16 +161,16 @@ export default function ReportView() {
             <OpenmrsDatePicker
               id="report-view-start-date"
               labelText={t('fromDate', 'From')}
-              value={startDate}
-              onChange={(date) => date && setStartDate(date)}
+              value={shownStart ? dayjs(shownStart).toDate() : null}
+              onChange={(date) => date && setStartDate(isoDate(date))}
             />
             <OpenmrsDatePicker
               id="report-view-end-date"
               labelText={t('toDate', 'To')}
-              value={endDate}
+              value={shownEnd ? dayjs(shownEnd).toDate() : null}
               invalid={backwards}
               invalidText={t('endBeforeStart', 'The end is before the start')}
-              onChange={(date) => date && setEndDate(date)}
+              onChange={(date) => date && setEndDate(isoDate(date))}
             />
             <Search
               className={styles.search}
@@ -178,7 +184,7 @@ export default function ReportView() {
               name={entry.id}
               list={`report:${entry.label}`}
               identifiers
-              filters={{ startDate: params.startDate, endDate: params.endDate, searched: search.trim() ? 'yes' : 'no' }}
+              filters={{ startDate: shownStart ?? '', endDate: shownEnd ?? '', searched: search.trim() ? 'yes' : 'no' }}
               headers={columns.map(columnHeader)}
               rows={() => visible.map((row) => columns.map((column) => cellText(row[column.name], column.datatype)))}
               disabled={!visible.length}

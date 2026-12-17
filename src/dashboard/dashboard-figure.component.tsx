@@ -70,10 +70,9 @@ export function DashboardFigure({
 }) {
   const { t } = useTranslation();
   const { dashboard, careCascade } = useConfig<Config>();
-  const today = dayjs().format('YYYY-MM-DD');
   const filtered = Boolean(category) && takesCategory(figure);
   const params = useMemo(
-    () => ({ endDate: asOf, ...scope, ...figureParams(figure), ...(filtered && { category }) }),
+    () => ({ ...(asOf && { endDate: asOf }), ...scope, ...figureParams(figure), ...(filtered && { category }) }),
     [asOf, scope, figure, filtered, category],
   );
   const { counted, countParams, pending: limitPending } = useCountParams(params);
@@ -161,14 +160,14 @@ export function DashboardFigure({
                 onScope(rest);
               },
             )}
-          {asOf !== today &&
+          {asOf &&
             chip(
               'asOf',
               t('asOfDate', 'As of {{date}}', {
                 date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }),
                 interpolation: { escapeValue: false },
               }),
-              () => onAsOf(today),
+              () => onAsOf(''),
             )}
         </div>
         {!report.error && !report.isLoading && !pending && (
@@ -177,7 +176,7 @@ export function DashboardFigure({
               name={`dashboard-${figure.figure}`}
               list={`dashboard:${figure.figure}`}
               identifiers
-              filters={countParams}
+              filters={{ ...countParams, endDate: report.endDate ?? asOf }}
               headers={headers}
               rows={() => rows.map((row) => cells(row))}
               disabled={!rows.length}

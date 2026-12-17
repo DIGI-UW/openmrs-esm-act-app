@@ -83,11 +83,15 @@ const cascadeRows = [
   { step: 'Adherent (80%+)', patients: 4 },
 ];
 
+/** The server's today the mocked reports answer with; the browser's day unless a test sets it. */
+let serverToday: string | undefined;
+
 function dataset(value: Partial<ReturnType<typeof useReportDataset>> = {}) {
   const { careCascade, programmeReport } = getDefaultsFromConfigSchema(configSchema) as Config;
   vi.mocked(useReportDataset).mockImplementation((report) => ({
     columns: [],
     rows: report === careCascade.report ? cascadeRows : report === programmeReport.report ? rows : [],
+    today: serverToday ?? dayjs().format('YYYY-MM-DD'),
     isLoading: false,
     error: undefined,
     mutate: vi.fn(),
@@ -113,6 +117,7 @@ const tile = (label: string) => screen.getAllByTestId('report-tile').find((t) =>
 describe('Reports', () => {
   beforeEach(() => {
     vi.mocked(useReportDataset).mockReset();
+    serverToday = undefined;
     dataset();
     limitTo({ status: 'none' });
     window.getOpenmrsSpaBase = () => '/openmrs/spa/';
@@ -160,7 +165,6 @@ describe('Reports', () => {
     ]);
     expect(screen.getByRole('heading', { name: 'Care cascade' })).toBeInTheDocument();
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format('YYYY-MM-DD'),
       primaryCareClinic: 'session-location',
     });
   });
@@ -172,7 +176,6 @@ describe('Reports', () => {
     await screen.findAllByTestId('cascade-step');
 
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format('YYYY-MM-DD'),
       cardiacClinic: 'session-location',
     });
     expect(screen.queryByRole('link', { name: /Report/ })).not.toBeInTheDocument();
@@ -263,7 +266,6 @@ describe('Reports', () => {
 
       await screen.findAllByTestId('cascade-step');
       expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-        endDate: dayjs().format('YYYY-MM-DD'),
         ...scope,
         clinics: uuids.join(','),
       });
@@ -285,13 +287,13 @@ describe('Reports', () => {
     expect(reportCalls(cascadeUuid())).toHaveLength(0);
   });
 
-  it('sends the care cascade only the date for a user who is not limited', async () => {
+  it("sends the care cascade nothing for a user who is not limited, so it counts to the server's today", async () => {
     await atLocation(['Visit Location']);
 
     renderPage();
 
     await screen.findAllByTestId('cascade-step');
-    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({ endDate: dayjs().format('YYYY-MM-DD') });
+    expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({});
   });
 
   it("counts the care cascade over a limited administrator's clinics at the clinics they choose", async () => {
@@ -304,7 +306,6 @@ describe('Reports', () => {
 
     await waitFor(() => expect(reportCalls(cascadeUuid()).at(-1)[1]).toHaveProperty('primaryCareClinic', 'acimi'));
     expect(reportCalls(cascadeUuid()).at(-1)[1]).toEqual({
-      endDate: dayjs().format('YYYY-MM-DD'),
       cardiacClinic: 'session-location',
       primaryCareClinic: 'acimi',
       clinics: 'acimi',
@@ -368,26 +369,47 @@ describe('Reports', () => {
     renderPage();
 
     await waitFor(() => expect(reportCalls(programmeUuid()).length).toBeGreaterThan(0));
-    expect(lastParams()).toEqual({ startDate: expect.any(String), endDate: expect.any(String), ...scope });
+    expect(lastParams()).toEqual(scope);
   });
 
-  it('runs the report over this month, then over the quarter chosen', async () => {
+  it("runs the report over the server's month with no dates, then over the quarter chosen as plain dates", async () => {
+    serverToday = '2026-11-20';
     await atLocation(['RHD Tertiary']);
     renderPage();
-    await waitFor(() => expect(lastParams()).toHaveProperty('startDate'));
-    // Plain dates, which the server reads as written whatever its time zone.
-    expect(lastParams().startDate).toBe(dayjs().startOf('month').format('YYYY-MM-DD'));
-    expect(lastParams().endDate).toBe(dayjs().endOf('month').format('YYYY-MM-DD'));
+    await screen.findByRole('combobox', { name: 'Period' });
+    expect(lastParams()).toEqual({ cardiacClinic: 'session-location' });
 
     await userEvent.click(screen.getByRole('tab', { name: 'Quarter' }));
     const quarters = screen.getByRole('combobox', { name: 'Period' });
+    expect(lastParams()).toEqual({ startDate: '2026-10-01', endDate: '2026-12-31', cardiacClinic: 'session-location' });
     await userEvent.selectOptions(quarters, within(quarters).getAllByRole('option')[1]);
 
-    const start = dayjs(lastParams().startDate);
-    expect(start.date()).toBe(1);
-    expect(start.month() % 3).toBe(0);
-    expect(dayjs(lastParams().endDate).diff(start, 'month')).toBe(2);
+    expect(lastParams()).toEqual({ startDate: '2026-07-01', endDate: '2026-09-30', cardiacClinic: 'session-location' });
   });
+
+  it.each([
+    ['ahead of', new Date(2026, 9, 1, 0, 30), '2026-09-30', 'Sept 2026', 'Aug 2026'],
+    ['behind', new Date(2026, 8, 30, 23, 30), '2026-10-01', 'Oct 2026', 'Sept 2026'],
+  ])(
+    "offers the server's month first when the browser's clock is %s it across a month's end",
+    async (_, browser, server, first, second) => {
+      vi.useFakeTimers({ now: browser, toFake: ['Date'] });
+      serverToday = server;
+      await atLocation(['RHD Tertiary']);
+
+      renderPage();
+
+      const months = await screen.findByRole('combobox', { name: 'Period' });
+      expect(
+        within(months)
+          .getAllByRole('option')
+          .map((option) => option.textContent)
+          .slice(0, 2),
+      ).toEqual([first, second]);
+      expect(tile('BPG on-time rate')).toHaveTextContent(first);
+      expect(lastParams()).toEqual({ cardiacClinic: 'session-location' });
+    },
+  );
 
   it('says so when the report cannot be loaded', async () => {
     await atLocation(['RHD Tertiary']);
@@ -440,8 +462,6 @@ describe('Reports', () => {
 
     await waitFor(() =>
       expect(lastParams()).toEqual({
-        startDate: expect.any(String),
-        endDate: expect.any(String),
         primaryCareClinic: 'session-location',
       }),
     );
@@ -451,7 +471,7 @@ describe('Reports', () => {
     await atLocation(null, ['App: act.reports', 'App: act.dataClerk']);
 
     const { unmount } = renderPage();
-    await waitFor(() => expect(lastParams()).toEqual({ startDate: expect.any(String), endDate: expect.any(String) }));
+    await waitFor(() => expect(lastParams()).toEqual({}));
     unmount();
     vi.mocked(useReportDataset).mockClear();
 

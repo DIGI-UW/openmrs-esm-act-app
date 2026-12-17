@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import {
   ContentSwitcher,
@@ -107,13 +108,7 @@ export function ByFacilityTable({ rows, isLoading }: { rows: Array<ReportRow>; i
         )}
       </p>
       {isLoading ? (
-        <DataTableSkeleton
-          role="progressbar"
-          columnCount={4}
-          rowCount={4}
-          showHeader={false}
-          showToolbar={false}
-        />
+        <DataTableSkeleton role="progressbar" columnCount={4} rowCount={4} showHeader={false} showToolbar={false} />
       ) : rows.length ? (
         <div className={styles.tableContainer}>
           <Table size={desktop ? 'sm' : 'lg'}>
@@ -162,22 +157,34 @@ function ProgrammeNumbers({ clinicFilters }: { clinicFilters: boolean }) {
   const [chosenScope, setChosenScope] = useState<Record<string, string>>();
   const scope = chosenScope ?? (sessionScope.status === 'ready' ? sessionScope.params : undefined);
   const [kind, setKind] = useState<PeriodKind>('month');
-  const choices = useMemo(() => periods(kind), [kind]);
-  const [chosen, setChosen] = useState<string>(choices[0].key);
+  // The server's today, from the first answer: the periods offered are the server's month or quarter and those before.
+  const [today, setToday] = useState<string | null>(null);
+  const choices = useMemo(() => (today ? periods(kind, dayjs(today)) : []), [kind, today]);
+  // Empty for the current period.
+  const [chosen, setChosen] = useState('');
   const period = choices.find((choice) => choice.key === chosen) ?? choices[0];
-  // Plain dates, as a zoned midnight reads as the day before on a server behind the browser's time zone.
+  // The current month is the report's default, the server's month; any other period is sent as its days.
+  const thisMonth = kind === 'month' && (!chosen || chosen === choices[0]?.key);
   const params = useMemo(
     () => ({
-      startDate: period.start.format('YYYY-MM-DD'),
-      endDate: period.end.format('YYYY-MM-DD'),
+      ...(!thisMonth &&
+        period && { startDate: period.start.format('YYYY-MM-DD'), endDate: period.end.format('YYYY-MM-DD') }),
       ...scope,
     }),
-    [period, scope],
+    [thisMonth, period, scope],
   );
   const { counted, countParams, pending } = useCountParams(params);
-  const programme = useReportDataset(scope && counted ? programmeReport.report : null, countParams);
+  const programme = useReportDataset(
+    scope && counted && (thisMonth || period) ? programmeReport.report : null,
+    countParams,
+  );
   const { rows, error } = programme;
   const isLoading = programme.isLoading || pending;
+  useEffect(() => {
+    if (programme.today) {
+      setToday(programme.today);
+    }
+  }, [programme.today]);
 
   const timed = sum(rows, 'bpg_timed');
   const tiles = [
@@ -193,39 +200,43 @@ function ProgrammeNumbers({ clinicFilters }: { clinicFilters: boolean }) {
       label: t('bpgOnTimeRate', 'BPG on-time rate'),
       value: timed ? `${Math.round((sum(rows, 'bpg_on_time') / timed) * 100)}%` : '–',
       tone: styles.green,
-      note: period.label,
+      note: period?.label,
     },
   ];
 
   return (
     <>
-      <div className={styles.period}>
-        <ContentSwitcher
-          aria-label={t('periodLength', 'Period length')}
-          size="sm"
-          selectedIndex={kind === 'month' ? 0 : 1}
-          onChange={({ name }: { name: PeriodKind }) => {
-            setKind(name);
-            setChosen(periods(name)[0].key);
-          }}
-        >
-          <Switch name="month" text={t('month', 'Month')} />
-          <Switch name="quarter" text={t('quarter', 'Quarter')} />
-        </ContentSwitcher>
-        <Select
-          id="programme-report-period"
-          className={styles.periodSelect}
-          labelText={t('period', 'Period')}
-          hideLabel
-          size="sm"
-          value={period.key}
-          onChange={(event) => setChosen(event.target.value)}
-        >
-          {choices.map((choice) => (
-            <SelectItem key={choice.key} value={choice.key} text={choice.label} />
-          ))}
-        </Select>
-      </div>
+      {!period ? (
+        <SkeletonText width="40%" />
+      ) : (
+        <div className={styles.period}>
+          <ContentSwitcher
+            aria-label={t('periodLength', 'Period length')}
+            size="sm"
+            selectedIndex={kind === 'month' ? 0 : 1}
+            onChange={({ name }: { name: PeriodKind }) => {
+              setKind(name);
+              setChosen('');
+            }}
+          >
+            <Switch name="month" text={t('month', 'Month')} />
+            <Switch name="quarter" text={t('quarter', 'Quarter')} />
+          </ContentSwitcher>
+          <Select
+            id="programme-report-period"
+            className={styles.periodSelect}
+            labelText={t('period', 'Period')}
+            hideLabel
+            size="sm"
+            value={period.key}
+            onChange={(event) => setChosen(event.target.value)}
+          >
+            {choices.map((choice) => (
+              <SelectItem key={choice.key} value={choice.key} text={choice.label} />
+            ))}
+          </Select>
+        </div>
+      )}
       {clinicFilters && scope && (
         <div className={styles.clinicFilters}>
           <ClinicFilters scope={scope} onChange={setChosenScope} />

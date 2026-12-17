@@ -99,6 +99,8 @@ const SCREENING = '8b257a0c-7e96-5a01-9672-975cae3b0419';
 const DIAGNOSES = '6ddf6b36-2789-4733-8433-a877d54795cf';
 
 let today: string;
+/** The server's today, which the mocked reports answer with; the browser's own day unless a test moves it. */
+let serverToday: string;
 
 const EMERGENT = '1: emergent (24 hours)';
 const URGENT = '2: urgent (60 days/2 months)';
@@ -272,8 +274,16 @@ async function signIn(
       ];
     }
     mutates[String(report)] ??= vi.fn();
+    // As the server answers: a date left out is the report's default, counted from the server's today.
+    const endDate = params?.endDate ?? serverToday;
+    const startDate =
+      params?.startDate ??
+      (report === SCREENING_REGISTRATIONS ? dayjs(endDate).subtract(364, 'day').format('YYYY-MM-DD') : undefined);
     return {
       columns: [],
+      today: serverToday,
+      startDate,
+      endDate,
       rows: report === failing ? [] : (overrides[String(report)] ?? counts[String(report)] ?? []),
       isLoading: false,
       error: report === failing ? new Error('The server did not answer') : undefined,
@@ -353,6 +363,7 @@ describe('Dashboard', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date());
     today = dayjs().format('YYYY-MM-DD');
+    serverToday = today;
     window.history.replaceState(null, '', '/openmrs/spa/home/act-dashboard');
     window.localStorage.removeItem('act.dashboard.collapsed');
     window.getOpenmrsSpaBase = () => '/openmrs/spa/';
@@ -725,6 +736,31 @@ describe('Dashboard', () => {
     expect(screen.getByText(/ACT Core keeps them only for today/)).toBeInTheDocument();
   });
 
+  it("counts today's steps when the day picked is the server's today, though the browser is a day ahead", async () => {
+    vi.setSystemTime(new Date(2026, 2, 9, 0, 30));
+    serverToday = '2026-03-08';
+    await signIn();
+    renderPage();
+    expect(await screen.findAllByTestId('dashboard-cascade-step')).toHaveLength(5);
+
+    fireEvent.change(screen.getByLabelText('Figures as of'), { target: { value: '2026-03-08' } });
+
+    expect(screen.getAllByTestId('dashboard-cascade-step')).toHaveLength(5);
+    expect(screen.queryByText(/ACT Core keeps them only for today/)).not.toBeInTheDocument();
+    expect(paramsOf(CARE_CASCADE)).toEqual({});
+    expect(window.location.search).not.toContain('asOf');
+  });
+
+  it("dates the figures with the server's day, not the browser's, when the browser is a day behind", async () => {
+    vi.setSystemTime(new Date(2026, 2, 8, 23, 58));
+    serverToday = '2026-03-09';
+    await signIn();
+    renderPage();
+
+    expect(await screen.findByText(/figures as of 09-Mar-2026/)).toBeInTheDocument();
+    expect(paramsOf(CARE_CASCADE)).toEqual({});
+  });
+
   it("writes out every step name on the cascade's axis, rather than cutting it short", async () => {
     await signIn();
     renderPage();
@@ -760,7 +796,7 @@ describe('Dashboard', () => {
     fireEvent.change(screen.getByLabelText('Figures as of'), { target: { value: '0202-01-01' } });
 
     expect(vi.mocked(useReportDataset).mock.calls.some(([, params]) => params?.endDate === '0202-01-01')).toBe(false);
-    expect(paramsOf(CARE_CASCADE)).toEqual({ endDate: today });
+    expect(paramsOf(CARE_CASCADE)).toEqual({});
   });
 
   it('narrows every section to the clinic chosen', async () => {
@@ -772,7 +808,7 @@ describe('Dashboard', () => {
     expect(await screen.findByText('Active registrants: 1')).toBeInTheDocument();
     expect(screen.getByText(/^Procedural waitlist: 1 of 1 active patients /)).toBeInTheDocument();
     [CARE_CASCADE, OPTIMISATION, SCREENING, DIAGNOSES, REGISTRANTS, DASHBOARD_WAITLIST].forEach((report) =>
-      expect(paramsOf(report)).toEqual({ endDate: today, cardiacClinic: 'lira' }),
+      expect(paramsOf(report)).toEqual({ cardiacClinic: 'lira' }),
     );
   });
 
@@ -1095,10 +1131,10 @@ describe('Dashboard', () => {
     renderPage();
 
     await screen.findAllByTestId('dashboard-tile');
-    await vi.waitFor(() => expect(paramsOf(REGISTRANTS)).toEqual({ endDate: today, clinics: 'gulu,lira' }));
-    expect(paramsOf(DASHBOARD_WAITLIST)).toEqual({ endDate: today, clinics: 'gulu,lira' });
-    expect(paramsOf(SCREENING)).toEqual({ endDate: today, clinics: 'gulu,lira' });
-    expect(paramsOf(DIAGNOSES)).toEqual({ endDate: today, clinics: 'gulu,lira' });
+    await vi.waitFor(() => expect(paramsOf(REGISTRANTS)).toEqual({ clinics: 'gulu,lira' }));
+    expect(paramsOf(DASHBOARD_WAITLIST)).toEqual({ clinics: 'gulu,lira' });
+    expect(paramsOf(SCREENING)).toEqual({ clinics: 'gulu,lira' });
+    expect(paramsOf(DIAGNOSES)).toEqual({ clinics: 'gulu,lira' });
   });
 
   it('counts nobody for a clinic-limited administrator with no clinic on their account', async () => {
@@ -1144,12 +1180,10 @@ describe('Dashboard', () => {
     renderPage();
 
     await screen.findAllByTestId('dashboard-tile');
-    await vi.waitFor(() =>
-      expect(paramsOf(REGISTRANTS)).toEqual({ endDate: today, cardiacClinic: 'arua', clinics: 'gulu,lira' }),
-    );
-    expect(paramsOf(DASHBOARD_WAITLIST)).toEqual({ endDate: today, cardiacClinic: 'arua', clinics: 'gulu,lira' });
-    expect(paramsOf(SCREENING)).toEqual({ endDate: today, cardiacClinic: 'arua', clinics: 'gulu,lira' });
-    expect(paramsOf(DIAGNOSES)).toEqual({ endDate: today, cardiacClinic: 'arua', clinics: 'gulu,lira' });
+    await vi.waitFor(() => expect(paramsOf(REGISTRANTS)).toEqual({ cardiacClinic: 'arua', clinics: 'gulu,lira' }));
+    expect(paramsOf(DASHBOARD_WAITLIST)).toEqual({ cardiacClinic: 'arua', clinics: 'gulu,lira' });
+    expect(paramsOf(SCREENING)).toEqual({ cardiacClinic: 'arua', clinics: 'gulu,lira' });
+    expect(paramsOf(DIAGNOSES)).toEqual({ cardiacClinic: 'arua', clinics: 'gulu,lira' });
   });
 
   it('prints the procedures performed even when nobody is waiting', async () => {
@@ -1207,8 +1241,8 @@ describe('Dashboard', () => {
       expect(texts('dashboard-category')).toEqual(['RHD B1']);
       expect(texts('dashboard-tile')).toContain('3Activeenrolled and alive');
       expect(texts('dashboard-status')).toEqual(['Active375%', 'Voluntary inactivity125%']);
-      expect(registrantCalls()).toContainEqual({ endDate: today, category: 'rhd-category' });
-      expect(registrantCalls()).toContainEqual({ endDate: today });
+      expect(registrantCalls()).toContainEqual({ category: 'rhd-category' });
+      expect(registrantCalls()).toContainEqual({});
       await vi.waitFor(() => expect(window.location.search).toContain('category=rhd-category'));
     });
 
@@ -1239,9 +1273,7 @@ describe('Dashboard', () => {
       );
       renderPage();
 
-      await vi.waitFor(() =>
-        expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ endDate: today, breakdown: 'sex', label: 'Female' }),
-      );
+      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ breakdown: 'sex', label: 'Female' }));
       expect(screen.queryByRole('button', { name: /Disease:/ })).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: /^Back to the Dashboard\b/ }));
@@ -1312,7 +1344,6 @@ describe('Dashboard', () => {
         await screen.findByText(/^Opened from the Dashboard: Active registrants, Female, 1 patient/),
       ).toBeInTheDocument();
       expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({
-        endDate: today,
         breakdown: 'sex',
         label: 'Female',
         category: 'rhd-category',
@@ -1336,9 +1367,7 @@ describe('Dashboard', () => {
       renderPage();
 
       await userEvent.click(await screen.findByRole('button', { name: /Disease: Rheumatic Heart Disease/ }));
-      await vi.waitFor(() =>
-        expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ endDate: today, breakdown: 'sex', label: 'Female' }),
-      );
+      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ breakdown: 'sex', label: 'Female' }));
 
       window.history.replaceState(
         null,
@@ -1347,7 +1376,7 @@ describe('Dashboard', () => {
       );
       window.dispatchEvent(new PopStateEvent('popstate'));
       await userEvent.click(await screen.findByRole('button', { name: /Active registrants: Female/ }));
-      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ endDate: today, breakdown: 'active' }));
+      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ breakdown: 'active' }));
       expect(screen.queryByRole('button', { name: /Disease:/ })).not.toBeInTheDocument();
     });
   });
@@ -1410,7 +1439,6 @@ describe('Dashboard', () => {
       await userEvent.click(within(screen.getAllByTestId('dashboard-waitlist-row')[0]).getByRole('link'));
       expect(await screen.findByText(/Procedural waitlist, Not given, Not given/)).toBeInTheDocument();
       expect(paramsOf(WAITLIST_PATIENTS)).toEqual({
-        endDate: today,
         breakdown: 'open',
         procedure: 'Not given',
         urgency: 'Not given',
@@ -1431,7 +1459,6 @@ describe('Dashboard', () => {
       ).toBeInTheDocument();
       expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toContain('Registrant status');
       expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({
-        endDate: today,
         cardiacClinic: 'lira',
         breakdown: 'status',
         label: 'Active',
@@ -1461,7 +1488,6 @@ describe('Dashboard', () => {
       await userEvent.click(await screen.findByRole('button', { name: /Active registrants: Female/ }));
       await vi.waitFor(() =>
         expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({
-          endDate: today,
           cardiacClinic: 'lira',
           breakdown: 'active',
         }),
@@ -1469,7 +1495,7 @@ describe('Dashboard', () => {
       expect(screen.getByText(/^Opened from the Dashboard: Active, 1 patient/)).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: /Cardiac clinic: Lira RRH/ }));
-      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ endDate: today, breakdown: 'active' }));
+      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ breakdown: 'active' }));
     });
 
     it('offers no figure chip on a figure already widened at a clinic and a past date, and sends its report no asOf', async () => {
@@ -1529,7 +1555,7 @@ describe('Dashboard', () => {
           /^Opened from the Dashboard: Medical optimisation, Consultation visits in the last year, 2 consultations/,
         ),
       ).toBeInTheDocument();
-      expect(paramsOf(OPTIMISATION_PATIENTS)).toEqual({ endDate: today, measure: 'consultations' });
+      expect(paramsOf(OPTIMISATION_PATIENTS)).toEqual({ measure: 'consultations' });
       expect(screen.queryByRole('button', { name: /^Medical optimisation: / })).not.toBeInTheDocument();
       const headers = screen.getAllByRole('columnheader').map((header) => header.textContent);
       expect(headers).toContain('Consultation visits in the last year');
@@ -1584,7 +1610,7 @@ describe('Dashboard', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: /Performed in the 12 months: Surgery/ }));
 
-      await vi.waitFor(() => expect(paramsOf(WAITLIST_PATIENTS)).toEqual({ endDate: today, breakdown: 'performed' }));
+      await vi.waitFor(() => expect(paramsOf(WAITLIST_PATIENTS)).toEqual({ breakdown: 'performed' }));
       expect(
         screen.getByText(/^Opened from the Dashboard: Performed in the 12 months, 1 recommendation/),
       ).toBeInTheDocument();
@@ -1601,9 +1627,7 @@ describe('Dashboard', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: /Registrant status: Deceased/ }));
 
-      await vi.waitFor(() =>
-        expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ endDate: today, breakdown: 'registered' }),
-      );
+      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ breakdown: 'registered' }));
     });
 
     it('offers no figure chip on the waiting for a procedure figure, which is already the whole waitlist', async () => {
@@ -1687,7 +1711,7 @@ describe('Dashboard', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: new RegExp(`Active registrants: ${label}`) }));
 
-      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ endDate: today, breakdown: 'active' }));
+      await vi.waitFor(() => expect(paramsOf(REGISTRANT_PATIENTS)).toEqual({ breakdown: 'active' }));
     });
 
     it('opens the Dashboard on a figure it does not know, as a stale link can carry', async () => {
@@ -1739,7 +1763,6 @@ describe('Dashboard', () => {
         await screen.findByText(/Procedural waitlist, Mitral valve repair\/replacement, 1 recommendation/),
       ).toBeInTheDocument();
       expect(paramsOf(WAITLIST_PATIENTS)).toEqual({
-        endDate: today,
         breakdown: 'open',
         procedure: 'Mitral valve repair/replacement',
       });
@@ -1747,7 +1770,7 @@ describe('Dashboard', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Back to the Dashboard\b/ }));
       const waiting = (await screen.findAllByTestId('dashboard-tile'))[3];
       await userEvent.click(within(waiting).getByRole('link'));
-      await vi.waitFor(() => expect(paramsOf(WAITLIST_PATIENTS)).toEqual({ endDate: today, breakdown: 'total' }));
+      await vi.waitFor(() => expect(paramsOf(WAITLIST_PATIENTS)).toEqual({ breakdown: 'total' }));
     });
 
     it('makes every count a link: the tiles, status, demographics, cascade, waitlist and medical optimisation', async () => {
@@ -1778,6 +1801,8 @@ describe('Dashboard', () => {
       vi.mocked(useReportDataset).mockImplementation((report) => ({
         columns: [],
         rows: figureRows[String(report)] ?? [],
+        today,
+        endDate: today,
         isLoading: false,
         error: undefined,
         mutate: vi.fn() as never,
@@ -1974,7 +1999,7 @@ describe('Dashboard', () => {
         expect.objectContaining({
           list: 'dashboard:counts',
           identifiers: false,
-          filters: expect.objectContaining({ endDate: today }),
+          filters: expect.objectContaining({}),
         }),
       );
       const [name, headers, rows] = downloaded();
@@ -2371,7 +2396,7 @@ describe('Dashboard', () => {
       renderPage();
 
       expect(await screen.findByText('Screening, from registrations')).toBeInTheDocument();
-      expect(paramsOf(SCREENING_REGISTRATIONS)).toEqual({ startDate: yearBack, endDate: today });
+      expect(paramsOf(SCREENING_REGISTRATIONS)).toEqual({});
       expect(
         screen.getByText(
           /Counts registered patients, not people screened: a screen-negative child is never registered/,
@@ -2441,9 +2466,7 @@ describe('Dashboard', () => {
       await vi.waitFor(() => expect(paramsOf(SCREENING_REGISTRATIONS)?.startDate).toBe('2026-01-01'));
       fireEvent.change(screen.getByLabelText('Figures as of'), { target: { value: '2025-12-01' } });
 
-      await vi.waitFor(() =>
-        expect(paramsOf(SCREENING_REGISTRATIONS)).toEqual({ startDate: '2024-12-02', endDate: '2025-12-01' }),
-      );
+      await vi.waitFor(() => expect(paramsOf(SCREENING_REGISTRATIONS)).toEqual({ endDate: '2025-12-01' }));
       fireEvent.change(screen.getByLabelText('Registered from'), { target: { value: '2025-12-01' } });
       await vi.waitFor(() =>
         expect(paramsOf(SCREENING_REGISTRATIONS)).toEqual({ startDate: '2025-12-01', endDate: '2025-12-01' }),
@@ -2486,8 +2509,6 @@ describe('Dashboard', () => {
 
       await vi.waitFor(() =>
         expect(paramsOf(SCREENING_REGISTRATIONS)).toEqual({
-          startDate: yearBack,
-          endDate: today,
           clinics: 'gulu,lira',
         }),
       );

@@ -7,8 +7,9 @@ export interface RunChartParams {
   metric: string;
   /** A clinic's location uuid, or null for every clinic. */
   clinic: string | null;
-  /** YYYY-MM-DD. */
+  /** YYYY-MM-DD, or empty for the year before the end. */
   startDate: string;
+  /** YYYY-MM-DD, or empty for the server's today. */
   endDate: string;
   points: RunChartPeriod;
 }
@@ -29,7 +30,13 @@ export interface RunChart {
 
 /** The request for a range: the metric is left out, as ACT Core answers every metric at once. */
 function urlOf(params: RunChartParams) {
-  const query = new URLSearchParams({ startDate: params.startDate, endDate: params.endDate, points: params.points });
+  const query = new URLSearchParams({ points: params.points });
+  if (params.startDate) {
+    query.set('startDate', params.startDate);
+  }
+  if (params.endDate) {
+    query.set('endDate', params.endDate);
+  }
   if (params.clinic) {
     query.set('clinic', params.clinic);
   }
@@ -39,6 +46,7 @@ function urlOf(params: RunChartParams) {
 /**
  * A metric over a range in points of the period, for the clinic; null params ask for nothing. ACT Core calculates every
  * metric in one pass, so one request serves every metric asked for over the same range, and the metric is read from it.
+ * The range ACT Core charted is given as `startDate` and `endDate`.
  */
 export function useRunChart(params: RunChartParams | null) {
   const { data, error, isLoading, mutate } = useSWR(
@@ -53,6 +61,8 @@ export function useRunChart(params: RunChartParams | null) {
   return {
     points: series?.points ?? [],
     median: series?.median ?? null,
+    startDate: data?.startDate ?? null,
+    endDate: data?.endDate ?? null,
     isLoading: Boolean(params) && isLoading,
     error: error as Error | undefined,
     mutate,
