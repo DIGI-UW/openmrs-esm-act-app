@@ -1,9 +1,14 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Extension, ExtensionSlot, ServiceQueuesPictogram, useAssignedExtensions } from '@openmrs/esm-framework';
+import {
+  Extension,
+  ExtensionSlot,
+  ServiceQueuesPictogram,
+  useAssignedExtensions,
+  type WorklistState,
+} from '@openmrs/esm-framework';
 import { ActPageHeader } from '../act-page-header/act-page-header.component';
 import { useUrlFilters } from '../table-filters/url-filters';
-import { type WorklistState } from './worklist.component';
 import { worklistsSlot } from './worklists.meta';
 import styles from './worklists.scss';
 

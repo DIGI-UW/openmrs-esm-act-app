@@ -4,7 +4,8 @@ import { dueReason, prescription, statusLabel } from '../due-for-prophylaxis/due
 import { parseReportDate } from '../reports/report-date';
 import { useDueList, useDueRows } from '../due-for-prophylaxis/due-for-prophylaxis.resource';
 import { RecordDoseAction, type RecordDose, useRecordDose } from '../due-for-prophylaxis/record-dose.component';
-import { Worklist, type WorklistState, WorklistTable, whyKey } from './worklist.component';
+import { Worklist, type WorklistState } from '@openmrs/esm-framework';
+import { WorklistTable, whyKey } from './worklist.component';
 
 function DuePatients({ title, recordDose: { opening, record } }: { title: string; recordDose: RecordDose }) {
   const { t } = useTranslation();
@@ -46,7 +47,7 @@ export default function DueForProphylaxisWorklist(state: WorklistState) {
     <Worklist
       state={state}
       title={title}
-      tone="red"
+      status="critical"
       count={isLoading ? undefined : rows.length}
       error={error}
       list={<DuePatients title={title} recordDose={recordDose} />}

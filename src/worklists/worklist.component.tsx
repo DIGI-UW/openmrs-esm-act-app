@@ -6,7 +6,6 @@ import {
   InlineNotification,
   Pagination,
   Search,
-  SkeletonText,
   Table,
   TableBody,
   TableCell,
@@ -14,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@carbon/react';
-import { ConfigurableLink, getCoreTranslation, isDesktop, navigate, useLayoutType } from '@openmrs/esm-framework';
+import { WorklistSection, getCoreTranslation, isDesktop, navigate, useLayoutType } from '@openmrs/esm-framework';
 import { patientChartUrl } from '../patient-chart-url';
 import { diagnosis } from '../reports/diagnosis';
 import { type ReportRow } from '../reports/report-dataset.resource';
@@ -25,83 +24,6 @@ import { FilterEmptyState, TableEmptyState } from '../table-filters/empty-state.
 import { usePagedRows } from '../table-filters/paged-rows';
 import { PatientCell } from '../patient-cell/patient-cell.component';
 import styles from './worklist.scss';
-
-/**
- * How the worklists slot asks each list to show itself: a tile linking to the Worklists page on ACT home, a tile that
- * chooses the list on the Worklists page, or the chosen list's patients.
- */
-export interface WorklistState {
-  view: 'tile' | 'choice' | 'list';
-  /** A tile's link. */
-  to?: string;
-  /** Whether a choice is the list chosen. */
-  selected?: boolean;
-  onSelect?: () => void;
-}
-
-/** Red for a list of patients at risk, orange for a list of care that is due. */
-export type WorklistTone = 'red' | 'orange';
-
-/**
- * A worklist in the view its slot asks for. `count` is unknown while it loads; `error` shows on the tile, and `list`
- * is rendered only when the list is shown. Every tile opens its list on the Worklists page, so the user stays among
- * the lists, a list that has a page of its own included.
- */
-export function Worklist({
-  state,
-  title,
-  tone,
-  count,
-  description,
-  error,
-  list,
-}: {
-  state: WorklistState;
-  title: string;
-  tone: WorklistTone;
-  count?: number;
-  /** One line on the tile saying what the list holds. */
-  description?: string;
-  error?: Error;
-  list: React.ReactNode;
-}) {
-  const { t } = useTranslation();
-  if (state.view === 'list') {
-    return <>{list}</>;
-  }
-  const tile = (
-    <div
-      data-testid="worklist-tile"
-      data-tone={tone}
-      className={`${styles.tile} ${styles[tone]} ${state.selected ? styles.selected : ''}`}
-    >
-      {error ? (
-        <span className={styles.count}>
-          <span aria-hidden="true">-</span>
-          <span className="cds--visually-hidden">{t('couldNotLoadWorklist', 'Could not load this list')}</span>
-        </span>
-      ) : count === undefined ? (
-        <SkeletonText heading width="2rem" />
-      ) : (
-        <span className={styles.count}>{count}</span>
-      )}
-      <span className={styles.name}>{title}</span>
-      {description && <span className={styles.description}>{description}</span>}
-    </div>
-  );
-  if (state.view === 'choice') {
-    return (
-      <button type="button" className={styles.choice} aria-pressed={!!state.selected} onClick={state.onSelect}>
-        {tile}
-      </button>
-    );
-  }
-  return (
-    <ConfigurableLink to={state.to} className={styles.link}>
-      {tile}
-    </ConfigurableLink>
-  );
-}
 
 /** A patient on a worklist: the list's own row for them, and why they are on it. */
 export interface WorklistEntry {
@@ -299,26 +221,5 @@ function WorklistRows({ title, csvName, entries, isLoading, error, action }: Wor
     >
       {body()}
     </WorklistSection>
-  );
-}
-
-/** A worklist's patients on the Worklists page: its title, any actions beside it, then the list. */
-export function WorklistSection({
-  title,
-  actions,
-  children,
-}: {
-  title: string;
-  actions?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={styles.patients}>
-      <div className={styles.header}>
-        <h2 className={styles.title}>{title}</h2>
-        {actions}
-      </div>
-      {children}
-    </section>
   );
 }
