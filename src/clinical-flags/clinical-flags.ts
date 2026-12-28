@@ -1,5 +1,4 @@
 import dayjs from 'dayjs';
-import { parseDate } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { answersIn, answerText, type ChartEncounter } from '../consultations/consultations.resource';
 import { diagnosisConcepts } from '../consultations/patient-details.resource';
@@ -11,6 +10,16 @@ const uuidOf = (value: unknown) =>
 
 /** The calendar day of an OpenMRS timestamp as the server wrote it, as the reports' DATE() reads it. */
 const serverDay = (timestamp: string) => timestamp.slice(0, 10);
+
+/**
+ * A consultation's day: its Date of Consultation Visit, else the day it was saved. The form leaves the encounter's date to
+ * the moment it is saved, which a clinician west of the server, or one entering an earlier visit, sees as a later day
+ * than the visit's (AR-258); the reports date the consultation the same way.
+ */
+const consultationDay = (encounter: ChartEncounter, concepts: Config['consultations']['concepts']) => {
+  const dated = answersIn(encounter.obs, concepts.date)[0]?.value;
+  return serverDay(typeof dated === 'string' ? dated : encounter.encounterDatetime);
+};
 
 /** Procedure Type None: the consultation records that no intervention is recommended. */
 const NONE = '1107AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -49,7 +58,7 @@ function openProcedures(
   concepts: Config['consultations']['concepts'],
   done: Array<DoneProcedure>,
 ) {
-  const day = serverDay(encounter.encounterDatetime);
+  const day = consultationDay(encounter, concepts);
   return answersIn(encounter.obs, concepts.recommendation)
     .filter((group) => uuidOf(answersIn(group.groupMembers, concepts.procedureType)[0]?.value) !== NONE)
     .map((group) => uuidOf(answersIn(group.groupMembers, concepts.recommendation)[0]?.value))
@@ -85,7 +94,7 @@ export function procedureStatus(
     }
     first = encounter;
   }
-  return dayjs(now).diff(dayjs(parseDate(first.encounterDatetime)), 'month', true) < 12 ? 'recent' : 'old';
+  return dayjs(now).diff(dayjs(consultationDay(first, concepts)), 'month', true) < 12 ? 'recent' : 'old';
 }
 
 /**
@@ -135,7 +144,7 @@ export function proceduralRecommendations(
   if (!latest) {
     return [];
   }
-  const latestDay = serverDay(latest.encounterDatetime);
+  const latestDay = consultationDay(latest, concepts);
   return answersIn(latest.obs, concepts.recommendation)
     .filter((group) => uuidOf(answersIn(group.groupMembers, concepts.procedureType)[0]?.value) !== NONE)
     .map((group, index) => {
@@ -167,7 +176,7 @@ export function proceduralRecommendations(
         type: answerText(typeAnswer),
         urgencyConcept: uuidOf(urgencyAnswer),
         urgency: answerText(urgencyAnswer),
-        recommended: serverDay(first.encounterDatetime),
+        recommended: consultationDay(first, concepts),
         doneOn,
       };
     })
