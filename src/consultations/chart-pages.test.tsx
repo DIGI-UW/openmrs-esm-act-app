@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import React from 'react';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -186,6 +187,13 @@ describe('chart pages by role', () => {
       plan: 'Q28 day BPG; Oral penicillin V (stopped)',
     });
     expect(visit.nextReview.getMonth()).toBe(9);
+  });
+
+  it('counts the next review from the Date of Consultation Visit, not the day the form was saved (AR-271)', () => {
+    // A visit on 1 Apr typed in on 20 Apr, next review in 6 months: due 1 Oct.
+    const visit = toConsultation(consultation('late', '2026-04-20', [obs(c.date, '2026-04-01T00:00:00.000+0300')]), c);
+    expect(dayjs(visit.date).format('YYYY-MM-DD')).toBe('2026-04-01');
+    expect(dayjs(visit.nextReview).format('YYYY-MM-DD')).toBe('2026-10-01');
   });
 
   it('reads warfarin from the latest consultation that answers Cardiac Medication, and its dose', () => {
