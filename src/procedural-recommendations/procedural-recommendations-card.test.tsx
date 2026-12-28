@@ -183,6 +183,25 @@ describe('ProceduralRecommendationsCard', () => {
     expect(row).toHaveTextContent('Overdue');
   });
 
+  it('lists the recommendations of the latest consultation by Date of Consultation Visit, not of one typed in later (AR-272)', async () => {
+    const dated = (encounter: ChartEncounter, visit: string, saved: string) =>
+      ({
+        ...encounter,
+        uuid: `consultation-${visit}`,
+        encounterDatetime: `${saved}T09:00:00.000+0300`,
+        obs: [...encounter.obs, obs(c.date, `${visit}T00:00:00.000+0300`)],
+      }) as ChartEncounter;
+    serve([
+      dated(consultation(ago(10), [recommends(SURGERY, MITRAL_VALVE, ELECTIVE)]), ago(10), ago(10)),
+      dated(consultation(ago(60), [recommends(SURGERY, AORTIC_VALVE, URGENT)]), ago(60), ago(2)),
+    ]);
+
+    renderCard();
+
+    expect(await screen.findByTestId('procedural-recommendation')).toHaveTextContent('Mitral valve');
+    expect(screen.queryByText(/Aortic valve/)).not.toBeInTheDocument();
+  });
+
   it('shows nothing when the latest consultation recommends no procedure', async () => {
     serve([
       consultation(ago(10), [recommends(coded(NONE, 'None'), null, null)]),

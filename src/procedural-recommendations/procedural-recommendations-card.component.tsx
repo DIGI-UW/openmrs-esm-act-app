@@ -37,7 +37,8 @@ type Status = 'done' | 'overdue' | 'open';
 export default function ProceduralRecommendationsCard({ patientUuid }: { patientUuid: string }) {
   const { t } = useTranslation();
   const { consultations, procedures, urgencyBands } = useConfig<Config>();
-  const consults = useChartEncounters(patientUuid, consultations.encounterType);
+  // The latest consultation by its Date of Consultation Visit, not the last one saved (AR-272).
+  const consults = useChartEncounters(patientUuid, consultations.encounterType, consultations.concepts.date);
   const procedureEncounters = useChartEncounters(patientUuid, procedures.encounterType);
   const mayRecord = useMayEnterForm(procedures.form);
   const { open, isOpening } = useOpenFormInVisit(patientUuid);

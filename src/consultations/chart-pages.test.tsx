@@ -314,6 +314,26 @@ describe('chart pages by role', () => {
     expect(screen.getByTestId('consultation-next')).toHaveAttribute('data-overdue', 'true');
   });
 
+  it('takes the last consultation by Date of Consultation Visit, not an older visit typed in later (AR-272)', async () => {
+    const consultations = [
+      consultation('new', '2026-04-01', [obs(c.date, '2026-04-01T00:00:00.000+0300')]),
+      consultation('late', '2026-04-20', [obs(c.date, '2026-03-01T00:00:00.000+0300')]),
+    ];
+    serve({ consultations });
+    const { unmount } = renderIn(<ConsultationCard patientUuid="winnie" />);
+
+    expect(await screen.findByTestId('consultation-last')).toHaveTextContent(/01.*Apr.*2026/);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit last consultation' }));
+    expect(openForm).toHaveBeenCalledWith(config.consultations.form, undefined, 'new');
+    unmount();
+
+    serve({ consultations });
+    renderIn(<Consultations patientUuid="winnie" />);
+    const rows = await screen.findAllByTestId('consultation-row');
+    expect(rows[0]).toHaveTextContent(/Apr.*2026/);
+    expect(rows[1]).toHaveTextContent(/Mar.*2026/);
+  });
+
   it('links Details to the Consultation visits page, for a user who may not record one too', async () => {
     const pageLink = { name: 'act-consultations-dashboard-link', meta: { path: 'act-consultations' }, config: {} };
     vi.mocked(useAssignedExtensions).mockReturnValue([pageLink] as unknown as Array<AssignedExtension>);

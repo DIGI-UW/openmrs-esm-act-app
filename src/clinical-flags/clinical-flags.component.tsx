@@ -22,7 +22,11 @@ export default function ClinicalFlags({ patientUuid, patient }: { patientUuid: s
   const clinician = Boolean(user) && userHasAccess(clinicianPrivilege, user);
   const living = deceased ? null : patientUuid;
   const patientInformation = useChartEncounters(living, diagnosisConcepts.encounterTypes.patientInformation);
-  const consults = useChartEncounters(clinician ? living : null, consultations.encounterType);
+  const consults = useChartEncounters(
+    clinician ? living : null,
+    consultations.encounterType,
+    consultations.concepts.date,
+  );
   // A procedure recorded on Procedures and Outcomes completes its recommendation (AR-162).
   const procedureEncounters = useChartEncounters(clinician ? living : null, procedures.encounterType);
   if (deceased) {

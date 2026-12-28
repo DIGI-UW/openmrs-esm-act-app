@@ -91,8 +91,10 @@ export function useInrReviews(patientUuid: string | null) {
     consultations.vitaminKAntagonists,
   );
   const nextInr = inr.encounters.length ? (reviews.find((review) => review.nextInr)?.nextInr ?? null) : null;
-  const indication = inr.encounters
-    .map((encounter) => answerText(answersIn(encounter.obs, inrReviews.concepts.indication)[0]?.value ?? ''))
+  // From the newest INR by Date Tested, as the readings are listed, not the last one saved (AR-272).
+  const indication = reviews
+    .map((review) => inr.encounters.find((encounter) => encounter.uuid === review.encounterUuid))
+    .map((encounter) => answerText(answersIn(encounter?.obs, inrReviews.concepts.indication)[0]?.value ?? ''))
     .find(Boolean);
   return {
     reviews,
