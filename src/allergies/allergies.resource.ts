@@ -5,6 +5,7 @@ import {
   answerText,
   answerUuid,
   type ChartEncounter,
+  clinicianDate,
   fetchChartEncounters,
   useChartEncounters,
 } from '../consultations/consultations.resource';
@@ -77,7 +78,8 @@ export function allergiesOf(
         continue;
       }
       allergyAt = Math.max(allergyAt, at);
-      const recorded = text(c.dateAdded) || encounter.encounterDatetime;
+      // A consultation's Date of Consultation Visit, not the day it was saved (AR-273); RHD Allergies asks no date.
+      const recorded = text(c.dateAdded) || clinicianDate(encounter, c.date);
       const earlier = byKey.get(key);
       const added = earlier && time(earlier.added) < time(recorded) ? earlier.added : recorded;
       const resolved = text(a.dateResolved) || null;

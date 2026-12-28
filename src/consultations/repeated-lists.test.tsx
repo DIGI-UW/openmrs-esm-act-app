@@ -80,6 +80,18 @@ describe('toListedItems', () => {
     expect(items[0].encounterUuid).toBe('new');
   });
 
+  it('dates an item and its Edit by the Date of Consultation Visit, not the day the consultation was saved (AR-273)', () => {
+    const hiv = obs(c.chronicCondition, null, [obs(c.chronicCondition, coded('hiv', 'HIV'))]);
+    const [item] = toListedItems(
+      [consultation('late', '2026-04-20', [hiv, obs(c.date, '2026-04-01T00:00:00.000+0300')])],
+      c,
+      c.chronicCondition,
+    );
+
+    expect(item.added).toBe('2026-04-01T00:00:00.000+0300');
+    expect(item.encounterDate).toBe('2026-04-01T00:00:00.000+0300');
+  });
+
   it('prefers a recorded Date Added to any consultation date, taking the earliest recorded', () => {
     const condition = (added?: string) =>
       obs(c.chronicCondition, null, [

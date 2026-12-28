@@ -53,6 +53,29 @@ describe('toMedications', () => {
     expect(active[0].started).toBe('2025-10-01T09:00:00.000+0300');
   });
 
+  it('starts a medicine on the Date of Consultation Visit when no Date Started is recorded, not the day it was saved (AR-273)', () => {
+    const { active } = toMedications(
+      [consultation('late', '2026-04-20', [obs(c.date, '2026-04-01T00:00:00.000+0300'), medication(warfarin)])],
+      c,
+    );
+
+    expect(active[0].started).toBe('2026-04-01T00:00:00.000+0300');
+  });
+
+  it('lets a later Medication Update stop a medicine, though an earlier consultation is typed in after it (AR-273)', () => {
+    // A Medication Update asks no date of its own, so it is dated by when it was saved.
+    const update = consultation('update', '2026-04-12', [medication(warfarin, [[c.dateStopped, '2026-04-12']])]);
+    const late = consultation('late', '2026-04-15', [
+      obs(c.date, '2026-04-10T00:00:00.000+0300'),
+      medication(warfarin),
+    ]);
+
+    const { active, past } = toMedications([late, update], c);
+
+    expect(active).toEqual([]);
+    expect(past.map((one) => one.encounterUuid)).toEqual(['update']);
+  });
+
   it('keeps the Date Started a consultation records over the consultation date', () => {
     const { active } = toMedications(
       [consultation('new', '2026-04-01', [medication(warfarin, [[c.dateStarted, '2025-06-15']])])],

@@ -95,6 +95,16 @@ describe('allergiesOf', () => {
     expect(found.map((one) => one.name).sort()).toEqual(['Other', 'Penicillin (allergy)']);
   });
 
+  it('dates an allergy without a Date Added by the Date of Consultation Visit, not the day it was saved (AR-273)', () => {
+    const found = allergiesOf(
+      [consultation('late', '2026-04-20', [obs(c.date, '2026-04-01T00:00:00.000+0300'), allergy(other)])],
+      [],
+      config,
+    );
+
+    expect(found.current[0].added).toBe('2026-04-01T00:00:00.000+0300');
+  });
+
   it('has none for a patient whose consultations record no allergy', () => {
     expect(allergiesOf([consultation('one', '2026-04-01')], [], config)).toEqual({
       current: [],

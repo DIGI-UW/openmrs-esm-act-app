@@ -101,8 +101,9 @@ function ActivityDetailRow({ entry, label }: { entry: ActivityEntry; label: stri
         <DetailLine label={label}>{fullTime(entry.time)}</DetailLine>
         {entry.encounter?.form && (
           <DetailLine label={t('form', 'Form')}>
+            {/* ACT Core's visitDate is when the form was saved, not the visit the clinician entered (AR-273). */}
             {entry.encounter.visitDate
-              ? t('formOnVisitDate', '{{form}}, visit of {{date}}', {
+              ? t('formSavedOn', '{{form}}, form saved {{date}}', {
                   form: entry.encounter.form.name,
                   date: entry.encounter.visitDate,
                 })

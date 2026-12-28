@@ -43,11 +43,18 @@ const encountersUrl = (patientUuid: string, encounterType: string) =>
 export const fetchChartEncounters = (patientUuid: string, encounterType: string) =>
   openmrsFetchAll<ChartEncounter>(encountersUrl(patientUuid, encounterType)).then(({ data }) => data.results);
 
-/** The day an encounter's date question answers, else the day it was saved, as the server wrote it. */
-export const clinicianDay = (encounter: ChartEncounter, dateConcept?: string) => {
+/**
+ * The date an encounter's date question answers, such as a consultation's Date of Consultation Visit, else the moment
+ * it was saved. An encounter without the question, such as a Medication Update, keeps its save time.
+ */
+export const clinicianDate = (encounter: ChartEncounter, dateConcept?: string) => {
   const dated = dateConcept ? answersIn(encounter.obs, dateConcept)[0]?.value : undefined;
-  return String(typeof dated === 'string' ? dated : encounter.encounterDatetime).slice(0, 10);
+  return typeof dated === 'string' ? dated : encounter.encounterDatetime;
 };
+
+/** The day of `clinicianDate`, as the server wrote it. */
+export const clinicianDay = (encounter: ChartEncounter, dateConcept?: string) =>
+  clinicianDate(encounter, dateConcept).slice(0, 10);
 
 /**
  * Orders encounters newest first by the day their date question answers, else the day they were saved, then by when

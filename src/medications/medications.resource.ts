@@ -4,6 +4,8 @@ import {
   answersIn,
   answerText,
   type ChartEncounter,
+  clinicianDate,
+  newestFirst,
   useChartEncounters,
 } from '../consultations/consultations.resource';
 
@@ -31,7 +33,10 @@ export interface Medication {
  */
 export function toMedications(encounters: Array<ChartEncounter>, concepts: Concepts) {
   const rows = new Map<string, Medication & { recordedStart: string }>();
-  const oldestFirst = [...encounters].sort((a, b) => time(a.encounterDatetime) - time(b.encounterDatetime));
+  // By Date of Consultation Visit, or a Medication Update's save time as it asks no date, so a consultation typed in
+  // late does not undo a later update (AR-273).
+  const newer = newestFirst(concepts.date);
+  const oldestFirst = [...encounters].sort((a, b) => newer(b, a));
   for (const encounter of oldestFirst) {
     for (const group of answersIn(encounter.obs, concepts.medication)) {
       const [medicine] = answersIn(group.groupMembers, concepts.medication);
@@ -49,7 +54,7 @@ export function toMedications(encounters: Array<ChartEncounter>, concepts: Conce
         name: answerText(medicine.value),
         dose: '',
         interval: '',
-        started: encounter.encounterDatetime,
+        started: clinicianDate(encounter, concepts.date),
         stopped: null,
         encounterUuid: '',
         recordedStart: '',
