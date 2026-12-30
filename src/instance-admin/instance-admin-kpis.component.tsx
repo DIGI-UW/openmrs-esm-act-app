@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import dayjs from 'dayjs';
 import { useConfig } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
 import { type Figure, FigureTiles } from '../figure-tiles/figure-tiles.component';
@@ -36,20 +35,9 @@ export function InstanceAdminKpis() {
   const { t } = useTranslation();
   const { programmeReport, instanceAdminKpis } = useConfig<Config>();
 
-  // Plain dates, so the server reads them the same whatever its time zone.
-  const month = useMemo(
-    () => ({
-      startDate: dayjs().startOf('month').format('YYYY-MM-DD'),
-      endDate: dayjs().endOf('month').format('YYYY-MM-DD'),
-    }),
-    [],
-  );
-  const week = useMemo(
-    () => ({ startDate: dayjs().subtract(6, 'day').format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') }),
-    [],
-  );
-  const programme = useReportDataset(programmeReport.report, month);
-  const counts = useReportDataset(instanceAdminKpis.report, week);
+  // No dates: the reports default to the server's month, and to the seven days up to the server's today.
+  const programme = useReportDataset(programmeReport.report);
+  const counts = useReportDataset(instanceAdminKpis.report);
   const row = counts.rows[0];
   const entered = count(row, 'encounters');
   const completeness = dataCompleteness(row);

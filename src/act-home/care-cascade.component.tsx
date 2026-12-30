@@ -29,16 +29,14 @@ export function CareCascadeCard({
 }) {
   const { t } = useTranslation();
   const { careCascade } = useConfig<Config>();
-  // Send a plain date: the server runs on UTC, so a local-midnight timestamp east of UTC lands on yesterday.
-  const today = useMemo(() => dayjs().startOf('day'), []);
   const { cardiacClinic, primaryCareClinic } = scope ?? {};
+  // No endDate: the report counts up to the server's today.
   const params = useMemo(
     () => ({
-      endDate: today.format('YYYY-MM-DD'),
       ...(cardiacClinic && { cardiacClinic }),
       ...(primaryCareClinic && { primaryCareClinic }),
     }),
-    [today, cardiacClinic, primaryCareClinic],
+    [cardiacClinic, primaryCareClinic],
   );
   const { counted, countParams, pending } = useCountParams(params);
   const report = useReportDataset(scope && counted ? careCascade.report : null, countParams);
@@ -90,7 +88,7 @@ export function CareCascadeCard({
           </div>
           <p className={styles.asOf}>
             {t('cascadeReportDate', 'Report date: {{date}}', {
-              date: formatDate(today.toDate(), { time: false, noToday: true }),
+              date: report.endDate ? formatDate(dayjs(report.endDate).toDate(), { time: false, noToday: true }) : '',
             })}
           </p>
         </>

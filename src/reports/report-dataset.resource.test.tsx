@@ -47,6 +47,66 @@ describe('useReportDataset', () => {
     expect(new URL(url, 'http://host').searchParams.get('startDate')).toBe('2026-01-01');
   });
 
+  it("gives the server's today and the days the report was evaluated for, as the server wrote them", async () => {
+    // At 23:30 on the 17th in Kiritimati it is still the 16th in UTC, the zone the tests run in.
+    respond(() => ({
+      ...evaluated(rows),
+      context: {
+        parameterValues: { startDate: '2026-12-11T00:00:00.000+1400', endDate: '2026-12-17T00:00:00.000+1400' },
+        contextValues: { start_of_today: '2026-12-17T00:00:00.000+1400', now: '2026-12-17T23:30:00.000+1400' },
+      },
+    }));
+
+    const { result } = renderDataset(waitingListUuid);
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current).toMatchObject({ today: '2026-12-17', startDate: '2026-12-11', endDate: '2026-12-17' });
+    const query = new URL(mockOpenmrsFetch.mock.calls[0][0], 'http://host').searchParams;
+    expect(query.has('endDate')).toBe(false);
+    expect(query.has('startDate')).toBe(false);
+  });
+
+  it("follows the server's today when the report is evaluated again past midnight, keeping each answer's own day", async () => {
+    let day = '2026-12-17';
+    respond(() => ({
+      ...evaluated(rows),
+      context: { parameterValues: { endDate: `${day}T00:00:00.000+1400` }, contextValues: {} },
+    }));
+    const { result } = renderDataset(waitingListUuid);
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-17'));
+
+    day = '2026-12-18';
+    await result.current.mutate();
+
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-18'));
+  });
+
+  it("asks again for a report left to the server's today when the page is shown again, though the framework does not", async () => {
+    let day = '2026-12-17';
+    respond(() => ({
+      ...evaluated(rows),
+      context: { parameterValues: { endDate: `${day}T00:00:00.000+1400` }, contextValues: {} },
+    }));
+    // As the framework configures SWR for every module.
+    const framework = { provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false };
+    const { result } = renderHook(
+      () => [useReportDataset(waitingListUuid), useReportDataset(waitingListUuid, { endDate: '2026-12-01' })],
+      { wrapper: ({ children }) => <SWRConfig value={framework}>{children}</SWRConfig> },
+    );
+    await waitFor(() => expect(result.current[0].endDate).toBe('2026-12-17'));
+    await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
+
+    day = '2026-12-18';
+    // SWR waits out the throttle from the mount before a focus counts.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 6 * 60 * 1000);
+    window.dispatchEvent(new Event('focus'));
+
+    await waitFor(() => expect(result.current[0].endDate).toBe('2026-12-18'));
+    vi.useRealTimers();
+    expect(mockOpenmrsFetch.mock.calls.filter(([url]) => url.includes('endDate=2026-12-01'))).toHaveLength(1);
+  });
+
   it('finds a report by its exact name among the reports whose names contain it', async () => {
     respond((url) =>
       url.includes('/reportDefinition')
@@ -156,6 +216,35 @@ describe('useReportDataset', () => {
 
     await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
     expect(new URL(mockOpenmrsFetch.mock.calls[1][0], 'http://host').searchParams.get('startDate')).toBe('2026-06-01');
+  });
+
+  it("keeps the last answer's days and rows while the report for other parameters loads", async () => {
+    let answer: (data: unknown) => void = () => {};
+    mockOpenmrsFetch.mockImplementation(((url: string) =>
+      url.includes('clinic=lira')
+        ? new Promise((resolve) => (answer = (data) => resolve({ data })))
+        : Promise.resolve({
+            data: {
+              ...evaluated(rows),
+              context: {
+                parameterValues: { endDate: '2026-12-18T00:00:00.000+1400' },
+                contextValues: { start_of_today: '2026-12-18T00:00:00.000+1400' },
+              },
+            },
+          })) as never);
+    const { result, rerender } = renderHook(({ params }) => useReportDataset(waitingListUuid, params), {
+      initialProps: { params: {} as Record<string, string> },
+      wrapper: ({ children }) => <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>,
+    });
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-18'));
+
+    rerender({ params: { clinic: 'lira' } });
+
+    await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
+    expect(result.current).toMatchObject({ today: '2026-12-18', endDate: '2026-12-18', rows, isLoading: true });
+    answer(evaluated([]));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.rows).toEqual([]);
   });
 
   it('shows the cached rows when a screen mounts again, then evaluates the report again', async () => {

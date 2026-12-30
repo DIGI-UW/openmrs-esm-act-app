@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { Trans, useTranslation } from 'react-i18next';
 import {
@@ -531,7 +531,8 @@ function MeasureBars({
 
 function Figures({
   scope,
-  asOf,
+  asOf: asked,
+  onDay,
   onShowAll,
   category,
   categoryName,
@@ -541,7 +542,10 @@ function Figures({
   onCategory,
 }: {
   scope: Scope;
+  /** The day the figures count to, or empty for the server's today. */
   asOf: string;
+  /** Called with the server's today and the day the figures count to, as the registrants report gives them. */
+  onDay: (day: { today: string | null; asOf: string | null }) => void;
   onShowAll: () => void;
   category: string;
   categoryName?: string;
@@ -552,7 +556,7 @@ function Figures({
 }) {
   const { t } = useTranslation();
   const { careCascade, dashboard } = useConfig<Config>();
-  const params = useMemo(() => ({ endDate: asOf, ...scope }), [asOf, scope]);
+  const params = useMemo(() => ({ ...(asked && { endDate: asked }), ...scope }), [asked, scope]);
   const clinics = useClinicNames(scope);
   const clinic = [clinics.cardiac, clinics.primaryCare].filter(Boolean).join(', ') || null;
 
@@ -564,6 +568,11 @@ function Figures({
   });
   const registrantsReport = whileLimitRead(useReportDataset(counted ? dashboard.registrantsReport : null, countParams));
   const registrants = useMemo(() => registrantCounts(registrantsReport.rows), [registrantsReport.rows]);
+  const asOf = asked || registrantsReport.endDate || '';
+  useEffect(
+    () => onDay({ today: registrantsReport.today, asOf: asOf || null }),
+    [onDay, registrantsReport.today, asOf],
+  );
   // Only sex, age and disease take the category; the tiles and status keep every disease.
   const categoryParams = useMemo(() => ({ ...countParams, category }), [countParams, category]);
   const categoryReport = whileLimitRead(
@@ -574,7 +583,8 @@ function Figures({
   const activeCounted = category ? demographics.sex.reduce((sum, { value }) => sum + value, 0) : registrants.active;
 
   const cascadeReport = whileLimitRead(useReportDataset(counted ? careCascade.report : null, countParams));
-  const isPast = asOf < dayjs().format('YYYY-MM-DD');
+  // Before the server's today, which counts Covered today and adherence only for today.
+  const isPast = Boolean(asked && cascadeReport.today && asked < cascadeReport.today);
   const { cascade, leftOutToday } = useMemo(() => {
     const steps = cascadeSteps(cascadeReport.rows, careCascade.steps);
     const dated = isPast ? steps.filter(({ step }) => !stepsCountedToday.includes(step)) : steps;
@@ -1214,7 +1224,12 @@ function Figures({
                     <RhdScreening scope={scope} {...section} />
                   </TabPanel>
                   <TabPanel>
-                    <ScreeningFromRegistrations scope={scope} asOf={asOf} {...section} />
+                    <ScreeningFromRegistrations
+                      scope={scope}
+                      asOf={asked}
+                      today={registrantsReport.today}
+                      {...section}
+                    />
                   </TabPanel>
                 </TabPanels>
               </Tabs>
@@ -1223,7 +1238,7 @@ function Figures({
         )}
         <div className={styles.wide}>
           <div {...{ [sectionAttribute]: 'runCharts' }}>
-            <RunChartCard scope={scope} asOf={asOf} />
+            <RunChartCard scope={scope} asOf={asked} />
           </div>
         </div>
       </div>
@@ -1259,24 +1274,33 @@ const inOrder = (rows: Array<ReportRow>, breakdown: string, order: Array<string>
 function ScreeningFromRegistrations({
   scope,
   asOf,
+  today,
   clinic,
   onShowAll,
 }: {
   scope: Scope;
+  /** The Dashboard's day, or empty for the server's today. */
   asOf: string;
+  /** The server's today, once a report has given it. */
+  today: string | null;
   clinic: string | null;
   onShowAll: () => void;
 }) {
   const { t } = useTranslation();
   const { dashboard } = useConfig<Config>();
   const [chosen, setChosen] = useState<{ start?: string; end?: string }>({});
-  const end = chosen.end ?? asOf;
-  const start =
-    chosen.start && chosen.start <= end ? chosen.start : dayjs(end).subtract(364, 'day').format('YYYY-MM-DD');
-  const params = useMemo(() => ({ startDate: start, endDate: end, ...scope }), [start, end, scope]);
+  const askedEnd = chosen.end ?? asOf;
+  const askedStart = chosen.start && chosen.start <= (askedEnd || today || chosen.start) ? chosen.start : '';
+  // A date left out takes the report's default: the server's today, and the 365 days up to the end.
+  const params = useMemo(
+    () => ({ ...(askedStart && { startDate: askedStart }), ...(askedEnd && { endDate: askedEnd }), ...scope }),
+    [askedStart, askedEnd, scope],
+  );
   const { counted, countParams, pending } = useCountParams(params);
   const report = useReportDataset(counted ? dashboard.screeningReport : null, countParams);
   const { rows } = report;
+  const start = report.startDate ?? askedStart;
+  const end = report.endDate ?? askedEnd;
   const registered = Number(rows.find((row) => row.breakdown === 'total')?.patients ?? 0);
   const female = Number(rows.find((row) => row.breakdown === 'female')?.patients ?? 0);
   // Core's other is the gender word, so the detection answer keeps an ACT key of its own.
@@ -1346,17 +1370,17 @@ function ScreeningFromRegistrations({
             <OpenmrsDatePicker
               id="dashboard-registered-from"
               labelText={t('registeredFrom', 'Registered from')}
-              value={dayjs(start).toDate()}
+              value={start ? dayjs(start).toDate() : null}
               minDate={dayjs(earliestAsOf).toDate()}
-              maxDate={dayjs(end).toDate()}
+              maxDate={end ? dayjs(end).toDate() : undefined}
               onChange={pickDate('start')}
             />
             <OpenmrsDatePicker
               id="dashboard-registered-to"
               labelText={t('registeredTo', 'Registered to')}
-              value={dayjs(end).toDate()}
-              minDate={dayjs(start).toDate()}
-              maxDate={new Date()}
+              value={end ? dayjs(end).toDate() : null}
+              minDate={dayjs(start || earliestAsOf).toDate()}
+              maxDate={today ? dayjs(today).toDate() : undefined}
               onChange={pickDate('end')}
             />
           </div>
@@ -1410,28 +1434,43 @@ function ScreeningFromRegistrations({
  */
 function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: string | null; onShowAll: () => void }) {
   const { t } = useTranslation();
-  const months = useMemo(() => recentMonths(screeningMonthsOffered), []);
   const { settingLabel, metricLabel } = useScreeningLabels();
   const [chosen, setChosen] = useState<{ start?: string; end?: string }>({});
-  // The twelve months to the last one ended, as a clinic enters a month once it has ended.
+  // The months offered count back from the server's, which each answer gives.
+  const [currentMonth, setCurrentMonth] = useState<string>();
+  const months = useMemo(
+    () => (currentMonth ? recentMonths(currentMonth, screeningMonthsOffered) : []),
+    [currentMonth],
+  );
+  // The twelve months to the last one ended, as a clinic enters a month once it has ended; ACT Core's default, so
+  // asked for with no months until one is chosen.
   const end = chosen.end ?? months[1];
   // Never before the months the From list offers, so the list shows the month counted from.
-  const yearToEnd = dayjs(`${end}-01`).subtract(11, 'month').format('YYYY-MM');
+  const yearToEnd = end && dayjs(`${end}-01`).subtract(11, 'month').format('YYYY-MM');
   const oldest = months[months.length - 1];
   const start = chosen.start && chosen.start <= end ? chosen.start : yearToEnd < oldest ? oldest : yearToEnd;
+  const picked = Boolean(chosen.start || chosen.end);
   // ACT Core holds a site administrator to their clinics; with none, ask nothing.
   const limit = useClinicLimit();
   const counted = limit.status === 'none' || (limit.status === 'ready' && limit.uuids.length > 0);
   const pending = limit.status === 'pending';
   const params = useMemo(
-    () => (counted ? { clinics: Object.values(scope), startMonth: start, endMonth: end } : null),
-    [counted, scope, start, end],
+    () => (counted ? { clinics: Object.values(scope), ...(picked && { startMonth: start, endMonth: end }) } : null),
+    [counted, scope, picked, start, end],
   );
   const { summary, error, isLoading, mutate } = useScreeningSummary(params);
+  useEffect(() => {
+    if (summary?.currentMonth) {
+      setCurrentMonth(summary.currentMonth);
+    }
+  }, [summary?.currentMonth]);
   const screened = summary?.screened ?? 0;
   // The clinics summed: those chosen, else a clinic-limited administrator's own; none known when every clinic is summed.
   const clinicsSummed = new Set(Object.values(scope)).size || (limit.status === 'ready' ? limit.uuids.length : 0);
-  const monthsInPeriod = dayjs(`${end}-01`).diff(dayjs(`${start}-01`), 'month') + 1;
+  // The months ACT Core summed, which it says.
+  const monthsInPeriod = summary
+    ? dayjs(`${summary.endMonth}-01`).diff(dayjs(`${summary.startMonth}-01`), 'month') + 1
+    : 0;
   const expected = clinicsSummed * monthsInPeriod;
   // ACT Core counts the clinic months saved in the period.
   const entered = summary?.months ?? 0;
@@ -1474,7 +1513,7 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
       ? limit.names.join(', ') || t('yourClinics', 'your clinics')
       : t('everyClinic', 'every clinic'));
   const section = t('screeningCounts', 'Screening counts');
-  const period = t('periodRange', '{{start}} to {{end}}', { start, end });
+  const period = t('periodRange', '{{start}} to {{end}}', { start: summary?.startMonth, end: summary?.endMonth });
   useCountsCsv(
     'rhdScreening',
     error || !summary
@@ -1518,17 +1557,21 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
           ),
         ],
     isLoading || pending,
-    { screeningFromMonth: start, screeningToMonth: end },
+    { screeningFromMonth: summary?.startMonth ?? '', screeningToMonth: summary?.endMonth ?? '' },
   );
 
   return (
     <Section
       title={t('screeningCounts', 'Screening counts')}
-      description={t('rhdScreeningDescription', 'Monthly counts, {{clinic}}, {{start}} to {{end}}', {
-        clinic: counting,
-        start: monthName(start),
-        end: monthName(end),
-      })}
+      description={
+        end
+          ? t('rhdScreeningDescription', 'Monthly counts, {{clinic}}, {{start}} to {{end}}', {
+              clinic: counting,
+              start: monthName(start),
+              end: monthName(end),
+            })
+          : t('rhdScreeningDescriptionNoPeriod', 'Monthly counts, {{clinic}}', { clinic: counting })
+      }
       state={{
         isLoading: isLoading || pending,
         error,
@@ -1546,16 +1589,18 @@ function RhdScreening({ scope, clinic, onShowAll }: { scope: Scope; clinic: stri
       }
       wide
       controls={
-        <div className={styles.filters}>
-          {monthSelect(
-            'dashboard-screening-from',
-            t('fromMonth', 'From'),
-            start,
-            'start',
-            months.filter((month) => month <= end),
-          )}
-          {monthSelect('dashboard-screening-to', t('toMonth', 'To'), end, 'end', months)}
-        </div>
+        end && (
+          <div className={styles.filters}>
+            {monthSelect(
+              'dashboard-screening-from',
+              t('fromMonth', 'From'),
+              start,
+              'start',
+              months.filter((month) => month <= end),
+            )}
+            {monthSelect('dashboard-screening-to', t('toMonth', 'To'), end, 'end', months)}
+          </div>
+        )
       }
     >
       {incomplete ? (
@@ -1640,10 +1685,17 @@ export default function Dashboard() {
     urlKeys,
     sessionScope.status === 'ready' ? sessionScope.params : sessionScope.status === 'error' ? {} : 'pending',
   );
-  // A plain date, as a zoned midnight reads as the day before on a server behind the browser's time zone.
-  const today = dayjs().format('YYYY-MM-DD');
-  const asOf = url.asOf || today;
-  const setAsOf = (day: string) => setUrl({ asOf: day === today ? '' : day });
+  // Empty for today, which the reports take as the server's; the figures then say which day that was.
+  const asOf = url.asOf;
+  const [server, setServer] = useState<{ today: string | null; asOf: string | null }>({ today: null, asOf: null });
+  // The server's days hold while a report for another day loads, or if it fails.
+  const onDay = useCallback(
+    (day: { today: string | null; asOf: string | null }) =>
+      setServer((known) => ({ today: day.today ?? known.today, asOf: day.asOf ?? known.asOf })),
+    [],
+  );
+  const setAsOf = (day: string) => setUrl({ asOf: day === server.today ? '' : day });
+  const shownAsOf = asOf || server.asOf;
   const scope = useMemo(
     () =>
       pending
@@ -1724,10 +1776,11 @@ export default function Dashboard() {
       <header className={styles.printHeader}>
         <h1>{t('dashboard', 'Dashboard')}</h1>
         <p>
-          {clinicsCounted} ·{' '}
-          {t('figuresAsOfDate', 'figures as of {{date}}', {
-            date: formatDate(dayjs(asOf).toDate(), { time: false, noToday: true }),
-          })}
+          {clinicsCounted}
+          {shownAsOf &&
+            ` · ${t('figuresAsOfDate', 'figures as of {{date}}', {
+              date: formatDate(dayjs(shownAsOf).toDate(), { time: false, noToday: true }),
+            })}`}
         </p>
         <p>
           {t('printedByOn', 'Printed by {{user}} on {{date}}', {
@@ -1772,9 +1825,9 @@ export default function Dashboard() {
               <OpenmrsDatePicker
                 id="dashboard-as-of"
                 labelText={t('figuresAsOf', 'Figures as of')}
-                value={dayjs(asOf).toDate()}
+                value={shownAsOf ? dayjs(shownAsOf).toDate() : null}
                 minDate={dayjs(earliestAsOf).toDate()}
-                maxDate={new Date()}
+                maxDate={server.today ? dayjs(server.today).toDate() : undefined}
                 onChange={(date) => {
                   const day = date && dayjs(date).format('YYYY-MM-DD');
                   // The picker reports a year at each digit typed, as 0002, 0020 and 0202 on the way to 2026.
@@ -1789,14 +1842,14 @@ export default function Dashboard() {
                   container={pageRef}
                   csvRows={csvRows}
                   csvLoading={csvParts.some((part) => csv[part]?.isLoading)}
-                  filters={{ endDate: asOf, ...scope }}
+                  filters={{ endDate: shownAsOf ?? '', ...scope }}
                   sectionFilters={{
                     rhdScreening: csv.rhdScreening?.filters,
                     registrations: csv.registrations?.filters,
                     active: categoryName ? { disease: categoryName } : undefined,
                   }}
                   clinics={clinicsCounted}
-                  asOf={asOf}
+                  asOf={shownAsOf ?? ''}
                   showScreening={showScreening}
                 />
               </div>
@@ -1806,6 +1859,7 @@ export default function Dashboard() {
                 <Figures
                   scope={scope}
                   asOf={asOf}
+                  onDay={onDay}
                   onShowAll={() => setScope({})}
                   category={category}
                   categoryName={categoryName}

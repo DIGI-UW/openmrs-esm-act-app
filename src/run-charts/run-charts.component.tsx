@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, ContentSwitcher, InlineNotification, Select, SelectItem, SkeletonText, Switch } from '@carbon/react';
@@ -41,6 +41,12 @@ import styles from './run-charts.scss';
 const filterKeys = ['metric', 'clinic', 'from', 'to', 'points'] as const;
 const isoDay = (date: Date | string) => dayjs(date).format('YYYY-MM-DD');
 const validDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).isValid();
+
+/** ACT Core's 400 for a run chart: a range past its limits is a validation error with a code. */
+interface RunChartRefusal {
+  response?: { status?: number };
+  responseBody?: { error?: { globalErrors?: Array<{ code?: string }> } };
+}
 
 function MetricTile({
   id,
@@ -134,8 +140,6 @@ export default function RunCharts() {
         ? ('pending' as const)
         : {
             metric: defaultMetric,
-            from: isoDay(dayjs().subtract(12, 'month').toDate()),
-            to: isoDay(new Date()),
             points: defaultPeriod as string,
           },
     [limit.status],
@@ -151,10 +155,21 @@ export default function RunCharts() {
 
   const limited = limit.status === 'ready';
   const metric = isMetric(filters.metric) ? filters.metric : defaultMetric;
-  const from = validDay(filters.from) ? filters.from : isoDay(dayjs().subtract(12, 'month').toDate());
-  const to = validDay(filters.to) ? filters.to : isoDay(new Date());
-  // A longer range in days is refused, so Day is offered only while the range allows it.
-  const longRange = dayjs(to).diff(dayjs(from), 'day') > MOST_DAILY_DAYS;
+  // A date left out is ACT Core's: the server's today, and the year before the end.
+  const from = validDay(filters.from) ? filters.from : '';
+  const to = validDay(filters.to) ? filters.to : '';
+  const [serverToday, setServerToday] = useState<string | null>(null);
+  // How ACT Core refused a From given alone before its today was known: too long for days, or after its today.
+  const [refusal, setRefusal] = useState<{ from: string; reason: 'tooLong' | 'backwards' } | null>(null);
+  const refused = !to && !serverToday && refusal?.from === from ? refusal.reason : null;
+  const knownTo = to || serverToday;
+  const knownFrom = from || (knownTo && isoDay(dayjs(knownTo).subtract(1, 'year').toDate()));
+  // A longer range in days is refused, so Day is offered only while the range allows it; a From given alone is asked
+  // for in days, as the address says, until ACT Core says how far it is from its today.
+  const longRange =
+    from && !knownTo
+      ? refused === 'tooLong'
+      : !knownFrom || !knownTo || dayjs(knownTo).diff(dayjs(knownFrom), 'day') > MOST_DAILY_DAYS;
   const period: RunChartPeriod =
     isPeriod(filters.points) && !(filters.points === 'day' && longRange) ? filters.points : defaultPeriod;
   // A limited administrator is held to their clinics whatever the URL says, not to all clinics.
@@ -164,12 +179,37 @@ export default function RunCharts() {
       : (clinics[0]?.uuid ?? limit.uuids[0] ?? '')
     : filters.clinic;
   const clinicName = useClinicName(clinics, clinic);
-  const backwards = dayjs(from).isAfter(to, 'day');
+  const backwards = refused === 'backwards' || Boolean(knownFrom && knownTo && knownFrom > knownTo);
   const waiting = pending || limit.status === 'pending' || (limited && !clinic);
   const params: RunChartParams | null =
     waiting || backwards ? null : { metric, clinic: clinic || null, startDate: from, endDate: to, points: period };
 
   const chart = useRunChart(params);
+  useEffect(() => {
+    if (!to && chart.endDate) {
+      setServerToday(chart.endDate);
+    }
+  }, [to, chart.endDate]);
+  useEffect(() => {
+    const error = chart.error as RunChartRefusal | undefined;
+    // Of ACT Core's 400s for a known metric and clinic, the range's limits are validation errors and a start after the
+    // end is the only other.
+    if (
+      error?.response?.status !== 400 ||
+      to ||
+      serverToday ||
+      !from ||
+      (clinic && !clinics.some(({ uuid }) => uuid === clinic))
+    ) {
+      return;
+    }
+    const limits = error.responseBody?.error?.globalErrors?.some(({ code }) => code === 'actcore.runChart');
+    if (!limits) {
+      setRefusal({ from, reason: 'backwards' });
+    } else if (period === 'day') {
+      setRefusal({ from, reason: 'tooLong' });
+    }
+  }, [chart.error, to, serverToday, from, clinic, clinics, period]);
   const held = withValue(chart.points);
   const hasChart = held.length >= MIN_POINTS_FOR_CHART;
   // A running total gets no median or shifts: it would sit on one side of the median, then the other, whatever care did.
@@ -326,13 +366,13 @@ export default function RunCharts() {
             <OpenmrsDatePicker
               id="run-chart-from"
               labelText={t('fromDate', 'From')}
-              value={localDay(from)}
+              value={from || chart.startDate ? localDay(from || chart.startDate) : null}
               onChange={(date) => date && update({ from: isoDay(date) })}
             />
             <OpenmrsDatePicker
               id="run-chart-to"
               labelText={t('toDate', 'To')}
-              value={localDay(to)}
+              value={to || chart.endDate ? localDay(to || chart.endDate) : null}
               invalid={backwards}
               invalidText={t('endBeforeStart', 'The end is before the start')}
               onChange={(date) => date && update({ to: isoDay(date) })}

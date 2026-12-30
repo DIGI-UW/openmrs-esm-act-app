@@ -117,9 +117,9 @@ describe('InstanceAdminDashboard', () => {
   it("totals the programme report's active and overdue patients over every clinic for the month, and reads the week's forms and the share of active patients with no missing data from the KPI report's counts", () => {
     render(<InstanceAdminKpis />);
 
-    expect(useReportDataset).toHaveBeenCalledWith(PROGRAMME, { startDate: '2026-09-01', endDate: '2026-09-30' });
-    // The last seven days, today included.
-    expect(useReportDataset).toHaveBeenCalledWith(KPIS, { startDate: '2026-09-22', endDate: '2026-09-28' });
+    // No dates: the server's month, and its last seven days, today included, are the reports' defaults.
+    expect(useReportDataset).toHaveBeenCalledWith(PROGRAMME);
+    expect(useReportDataset).toHaveBeenCalledWith(KPIS);
     // Counts only: no patient list is downloaded for the figures.
     expect(vi.mocked(useReportDataset).mock.calls.map(([report]) => report)).toEqual([PROGRAMME, KPIS]);
     const kpis = screen.getAllByTestId('instance-admin-kpi');

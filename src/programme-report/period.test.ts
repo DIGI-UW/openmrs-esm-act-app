@@ -21,7 +21,7 @@ describe('periods', () => {
   it('names the month as the rest of the app formats dates, even on its first day', () => {
     vi.useFakeTimers({ now: new Date('2026-09-01T09:00:00Z') });
 
-    expect(periods('month')[0].label).toBe('Sept 2026');
+    expect(periods('month', dayjs('2026-09-01'))[0].label).toBe('Sept 2026');
   });
 
   it("names the month in the user's language", () => {

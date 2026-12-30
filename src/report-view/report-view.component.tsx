@@ -35,6 +35,8 @@ import styles from './report-view.scss';
 const isoDate = (date: Date) => dayjs(date).format('YYYY-MM-DD');
 
 /** One of the Reports page's reports as a table over a period: sortable, searchable and downloadable as it is shown. */
+const earliest = '1900-01-01';
+
 export default function ReportView() {
   const { t } = useTranslation();
   const desktop = isDesktop(useLayoutType());
@@ -42,15 +44,29 @@ export default function ReportView() {
   const limit = useClinicLimit();
   const id = useMemo(() => new URLSearchParams(window.location.search).get('report'), []);
   const entry = reportsFor(reportCatalogue, limit).find((candidate) => candidate.id === id);
-  const [startDate, setStartDate] = useState(() => dayjs().subtract(12, 'month').toDate());
-  const [endDate, setEndDate] = useState(() => new Date());
+  // The days picked, as YYYY-MM-DD; until one is, the report's default: the server's today, and the 12 months to the end.
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ColumnSort | null>(null);
-  const backwards = dayjs(startDate).isAfter(endDate, 'day');
-  // Plain dates, as a zoned midnight reads as the day before on a server behind the browser's time zone.
-  const params = useMemo(() => ({ startDate: isoDate(startDate), endDate: isoDate(endDate) }), [startDate, endDate]);
-  const dataset = useReportDataset(entry && !backwards ? entry.report : null, params);
+  const params = useMemo(
+    () => ({ ...(startDate && { startDate }), ...(endDate && { endDate }) }),
+    [startDate, endDate],
+  );
+  const pickedBackwards = Boolean(startDate && endDate && startDate > endDate);
+  const dataset = useReportDataset(entry && !pickedBackwards ? entry.report : null, params);
   const { columns } = dataset;
+  const shownStart = startDate || dataset.startDate;
+  const shownEnd = endDate || dataset.endDate;
+  // Not while the last answer's start is shown for a newly picked end.
+  const backwards = pickedBackwards || Boolean(!dataset.isLoading && shownStart && shownEnd && shownStart > shownEnd);
+  // The picker reports a year at each digit typed, as 0002, 0020 and 0202 on the way to 2026.
+  const pick = (set: (day: string) => void) => (date: Date) => {
+    const day = date && isoDate(date);
+    if (day && day >= earliest) {
+      set(day);
+    }
+  };
 
   const visible = useMemo(() => {
     if (!entry) {
@@ -155,16 +171,24 @@ export default function ReportView() {
             <OpenmrsDatePicker
               id="report-view-start-date"
               labelText={t('fromDate', 'From')}
-              value={startDate}
-              onChange={(date) => date && setStartDate(date)}
+              value={shownStart ? dayjs(shownStart).toDate() : null}
+              minDate={dayjs(earliest).toDate()}
+              onChange={pick((day) => {
+                setStartDate(day);
+                // The end shown, the server's today, holds, so a start after it reads as a range ending before it starts.
+                if (!endDate && dataset.endDate) {
+                  setEndDate(dataset.endDate);
+                }
+              })}
             />
             <OpenmrsDatePicker
               id="report-view-end-date"
               labelText={t('toDate', 'To')}
-              value={endDate}
+              value={shownEnd ? dayjs(shownEnd).toDate() : null}
               invalid={backwards}
               invalidText={t('endBeforeStart', 'The end is before the start')}
-              onChange={(date) => date && setEndDate(date)}
+              minDate={dayjs(earliest).toDate()}
+              onChange={pick(setEndDate)}
             />
             <Search
               className={styles.search}
@@ -178,7 +202,7 @@ export default function ReportView() {
               name={entry.id}
               list={`report:${entry.label}`}
               identifiers
-              filters={{ startDate: params.startDate, endDate: params.endDate, searched: search.trim() ? 'yes' : 'no' }}
+              filters={{ startDate: shownStart ?? '', endDate: shownEnd ?? '', searched: search.trim() ? 'yes' : 'no' }}
               headers={columns.map(columnHeader)}
               rows={() => visible.map((row) => columns.map((column) => cellText(row[column.name], column.datatype)))}
               disabled={!visible.length}

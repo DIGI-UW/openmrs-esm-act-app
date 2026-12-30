@@ -122,22 +122,64 @@ describe('ReportView', () => {
     expect(screen.getByText('Could not load the report')).toBeInTheDocument();
   });
 
-  it('asks the dataset for plain YYYY-MM-DD dates, twelve months back to today by default', () => {
+  it("leaves the dates to the server by default, and names the range it answered for, not the browser's", () => {
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17' });
+
     render(<ReportView />);
 
-    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({
-      startDate: dayjs().subtract(12, 'month').format('YYYY-MM-DD'),
-      endDate: dayjs().format('YYYY-MM-DD'),
-    });
+    expect(vi.mocked(useReportDataset).mock.calls[0][1]).toEqual({});
+    expect(csv.props).toMatchObject({ filters: { startDate: '2025-12-17', endDate: '2026-12-17' } });
+  });
+
+  it('sends a date picked as plain YYYY-MM-DD, leaving the other to the server', () => {
+    render(<ReportView />);
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-03-08' } });
+
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)[1]).toEqual({ endDate: '2026-03-08' });
+  });
+
+  it('asks for no report while a year is still being typed', () => {
+    render(<ReportView />);
+
+    // The framework's test picker reads years under 100 as 19xx, so the year 202 stands for those typed on the way.
+    for (const value of ['0202-03-08', '2026-03-08']) {
+      fireEvent.change(screen.getByLabelText('To'), { target: { value } });
+    }
+
+    expect(new Set(vi.mocked(useReportDataset).mock.calls.map(([, params]) => params.endDate))).toEqual(
+      new Set([undefined, '2026-03-08']),
+    );
+  });
+
+  it("says the range is backwards when the start picked is after the server's today shown as the end", () => {
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17' });
+    render(<ReportView />);
+    vi.mocked(useReportDataset).mockClear();
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-18' } });
+
+    expect(screen.getByText('The end is before the start')).toBeInTheDocument();
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[0]).toBeNull();
+  });
+
+  it("does not call the range backwards while the last answer's start shows for an end just picked", () => {
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17' });
+    render(<ReportView />);
+    dataset({ startDate: '2025-12-17', endDate: '2026-12-17', isLoading: true });
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2025-03-08' } });
+
+    expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[1]).toEqual({ endDate: '2025-03-08' });
+    expect(screen.queryByText('The end is before the start')).not.toBeInTheDocument();
   });
 
   it('runs no report while the end is before the start, and says so', () => {
     render(<ReportView />);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-03-08' } });
     vi.mocked(useReportDataset).mockClear();
 
-    fireEvent.change(screen.getByLabelText('To'), {
-      target: { value: dayjs().subtract(2, 'year').format('YYYY-MM-DD') },
-    });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2025-03-08' } });
 
     expect(screen.getByText('The end is before the start')).toBeInTheDocument();
     expect(vi.mocked(useReportDataset).mock.calls.at(-1)?.[0]).toBeNull();

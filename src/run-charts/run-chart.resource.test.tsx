@@ -50,6 +50,25 @@ describe('useRunChart', () => {
     expect(result.current.median).toBe(9);
   });
 
+  it("asks again for a chart to the server's today when the page is shown again, though the framework does not", async () => {
+    let endDate = '2026-12-17';
+    vi.mocked(openmrsFetch).mockImplementation((async () => ({ data: { ...answer, endDate } })) as never);
+    const framework = { provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false };
+    const { result } = renderHook(() => useRunChart({ ...params, endDate: '' }), {
+      wrapper: ({ children }) => <SWRConfig value={framework}>{children}</SWRConfig>,
+    });
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-17'));
+
+    endDate = '2026-12-18';
+    // SWR waits out the throttle from the mount before a focus counts.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 6 * 60 * 1000);
+    window.dispatchEvent(new Event('focus'));
+
+    await waitFor(() => expect(result.current.endDate).toBe('2026-12-18'));
+    vi.useRealTimers();
+  });
+
   it('serves two metrics over one range from one request', async () => {
     vi.mocked(openmrsFetch).mockResolvedValue({ data: answer } as never);
 

@@ -1,4 +1,4 @@
-import dayjs, { type Dayjs } from 'dayjs';
+import { type Dayjs } from 'dayjs';
 import { formatDate } from '@openmrs/esm-framework';
 
 export type PeriodKind = 'month' | 'quarter';
@@ -17,8 +17,8 @@ function quarterStart(day: Dayjs) {
   return day.startOf('month').month(Math.floor(day.month() / 3) * 3);
 }
 
-/** The current month or quarter and those before it, newest first: a year of either. */
-export function periods(kind: PeriodKind, today: Dayjs = dayjs()): Array<Period> {
+/** The month or quarter of `today`, the server's, and those before it, newest first: a year of either. */
+export function periods(kind: PeriodKind, today: Dayjs): Array<Period> {
   const first = kind === 'month' ? today.startOf('month') : quarterStart(today);
   const step = kind === 'month' ? 1 : 3;
   return Array.from({ length: choices[kind] }, (_, i) => {
