@@ -164,6 +164,23 @@ describe('ProceduralRecommendationsCard', () => {
     expect(await screen.findByTestId('procedural-recommendation')).toHaveTextContent('Waiting');
   });
 
+  it('counts a procedure on the day of the consultation done, when the consultation was saved the next day (AR-258)', async () => {
+    // Saved at 06:00 East Africa on the day after the visit, as a clinician in Seattle saves it on the evening of the
+    // visit: the Date of Consultation Visit, not the moment of saving, is the consultation's day.
+    const visit = ago(15);
+    const savedNextMorning = {
+      ...consultation(visit, [obs(c.date, `${visit}T00:00:00.000+0300`), recommends(SURGERY, MITRAL_VALVE, URGENT)]),
+      encounterDatetime: `${dayjs(visit).add(1, 'day').format('YYYY-MM-DD')}T06:00:00.000+0300`,
+    } as ChartEncounter;
+    serve([savedNextMorning], [procedure(visit, MITRAL_VALVE)]);
+
+    renderCard();
+
+    const row = await screen.findByTestId('procedural-recommendation');
+    expect(row).toHaveTextContent(shown(visit));
+    expect(row).toHaveTextContent(`Done ${shown(visit)}`);
+  });
+
   it('dates a recommendation from its first consultation since it was last done, across one that left it out', async () => {
     serve(
       [
