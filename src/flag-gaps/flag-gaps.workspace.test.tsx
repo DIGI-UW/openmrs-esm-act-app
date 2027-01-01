@@ -150,6 +150,17 @@ describe('flag gaps workspace', () => {
     expect(rows[2]).toHaveTextContent('5');
   });
 
+  it('dates a gap by the date the clinician entered, else, from an older ACT Core, the day its form was saved (AR-273)', () => {
+    gapsReturned({ gaps: [{ ...firstGap, clinicianDate: '2026-09-01' }, secondGap] });
+
+    showWorkspace();
+
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('01-Sept-2026');
+    expect(rows[1]).not.toHaveTextContent('10-Sept-2026');
+    expect(rows[2]).toHaveTextContent('20-Sept-2026');
+  });
+
   it("opens the gap's encounter in the form entry workspace", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = { uuid: 'form-uuid', name: 'Procedures and Outcomes' };
@@ -374,19 +385,16 @@ describe('flag gaps workspace', () => {
 });
 
 describe('daysPending', () => {
-  it.each(layouts)(
-    'loads as a table skeleton of its columns in large rows on $layout',
-    ({ layout }) => {
-      setLayout(layout);
-      flagsReturned([], { isLoading: true });
+  it.each(layouts)('loads as a table skeleton of its columns in large rows on $layout', ({ layout }) => {
+    setLayout(layout);
+    flagsReturned([], { isLoading: true });
 
-      showWorkspace();
+    showWorkspace();
 
-      const { skeleton, columns } = tableSkeleton();
-      expect(columns).toBe(5);
-      expect(skeleton).toHaveClass('cds--data-table--lg');
-    },
-  );
+    const { skeleton, columns } = tableSkeleton();
+    expect(columns).toBe(5);
+    expect(skeleton).toHaveClass('cds--data-table--lg');
+  });
 
   it.each(layouts)('lists the gaps in a $size table on $layout', ({ layout, size }) => {
     setLayout(layout);

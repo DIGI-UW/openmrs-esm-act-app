@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import useSWRImmutable from 'swr/immutable';
@@ -53,6 +54,10 @@ interface PatientChartGroupProps {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The date the clinician entered on the gap's form, else the day it was saved (AR-273). */
+const gapDate = (gap: FlagGap) =>
+  gap.clinicianDate ? dayjs(gap.clinicianDate).toDate() : new Date(gap.encounterDatetime);
 
 export function daysPending(encounterDatetime: string, now = new Date()) {
   return Math.floor((now.getTime() - new Date(encounterDatetime).getTime()) / DAY_MS);
@@ -271,7 +276,7 @@ const FlagGapsWorkspace: React.FC<
           {gaps.map((gap) => (
             <TableRow key={`${gap.encounter}-${gap.concept.uuid}`}>
               <TableCell>{gap.form?.display ?? '--'}</TableCell>
-              <TableCell>{formatDate(new Date(gap.encounterDatetime), { mode: 'standard', time: false })}</TableCell>
+              <TableCell>{formatDate(gapDate(gap), { mode: 'standard', time: false })}</TableCell>
               <TableCell>{gap.concept.display}</TableCell>
               <TableCell>{daysPending(gap.encounterDatetime)}</TableCell>
               <TableCell>

@@ -1,6 +1,6 @@
 import { parseDate } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
-import { answersIn, answerText, type ChartEncounter } from './consultations.resource';
+import { answersIn, answerText, type ChartEncounter, clinicianDate, newestFirst } from './consultations.resource';
 
 type Concepts = Config['consultations']['concepts'];
 
@@ -25,6 +25,7 @@ export interface ListedItem {
  */
 export function toListedItems(encounters: Array<ChartEncounter>, concepts: Concepts, list: string): Array<ListedItem> {
   const byKey = new Map<string, { name: string; recorded: string; consulted: string; latest: ChartEncounter }>();
+  const newer = newestFirst(concepts.date);
   for (const encounter of encounters) {
     for (const group of answersIn(encounter.obs, list)) {
       const [name] = answersIn(group.groupMembers, list);
@@ -37,16 +38,18 @@ export function toListedItems(encounters: Array<ChartEncounter>, concepts: Conce
       const seen = byKey.get(key) ?? {
         name: answerText(name.value),
         recorded: '',
-        consulted: encounter.encounterDatetime,
+        consulted: clinicianDate(encounter, concepts.date),
         latest: encounter,
       };
       if (added && (!seen.recorded || time(added) < time(seen.recorded))) {
         seen.recorded = added;
       }
-      if (time(encounter.encounterDatetime) < time(seen.consulted)) {
-        seen.consulted = encounter.encounterDatetime;
+      // Dated by the Date of Consultation Visit, not the day the consultation was saved (AR-273).
+      if (time(clinicianDate(encounter, concepts.date)) < time(seen.consulted)) {
+        seen.consulted = clinicianDate(encounter, concepts.date);
       }
-      if (time(encounter.encounterDatetime) > time(seen.latest.encounterDatetime)) {
+      // The latest by Date of Consultation Visit, not the last one saved (AR-272).
+      if (newer(encounter, seen.latest) < 0) {
         seen.latest = encounter;
       }
       byKey.set(key, seen);
@@ -58,7 +61,7 @@ export function toListedItems(encounters: Array<ChartEncounter>, concepts: Conce
       name: one.name,
       added: one.recorded || one.consulted,
       encounterUuid: one.latest.uuid,
-      encounterDate: one.latest.encounterDatetime,
+      encounterDate: clinicianDate(one.latest, concepts.date),
     }))
     .sort((a, b) => time(b.added) - time(a.added));
 }

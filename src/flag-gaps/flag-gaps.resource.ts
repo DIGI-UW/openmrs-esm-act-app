@@ -4,7 +4,13 @@ import { type FetchResponse, openmrsFetch, restBaseUrl } from '@openmrs/esm-fram
 /** One piece of data missing behind a flag, as the ACT Core gap endpoint returns it. */
 export interface FlagGap {
   encounter: string;
+  /** When the form was saved. */
   encounterDatetime: string;
+  /**
+   * The date the clinician entered on the form, such as its Date of Consultation Visit, as yyyy-MM-dd; null for a form
+   * that asks none, and absent from an ACT Core that does not send it (AR-273).
+   */
+  clinicianDate?: string | null;
   form: { uuid: string; display: string } | null;
   concept: { uuid: string; display: string };
 }
