@@ -90,9 +90,10 @@ export function toConsultation(encounter: ChartEncounter, concepts: Config['cons
   const [amount] = answersIn(encounter.obs, concepts.nextAmount);
   const [period] = answersIn(encounter.obs, concepts.nextPeriod);
   const unit = period ? periodUnits[answerUuid(period.value)] : undefined;
+  // From the Date of Consultation Visit shown beside it, as ACT Core and the reports count it (AR-271).
   const nextReview =
     amount && unit
-      ? dayjs(parseDate(encounter.encounterDatetime))
+      ? dayjs(date)
           .add(Math.round(Number(amount.value)), unit)
           .toDate()
       : null;
