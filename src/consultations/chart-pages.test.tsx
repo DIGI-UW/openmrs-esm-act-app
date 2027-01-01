@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import React from 'react';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -188,6 +189,13 @@ describe('chart pages by role', () => {
     expect(visit.nextReview.getMonth()).toBe(9);
   });
 
+  it('counts the next review from the Date of Consultation Visit, not the day the form was saved (AR-271)', () => {
+    // A visit on 1 Apr typed in on 20 Apr, next review in 6 months: due 1 Oct.
+    const visit = toConsultation(consultation('late', '2026-04-20', [obs(c.date, '2026-04-01T00:00:00.000+0300')]), c);
+    expect(dayjs(visit.date).format('YYYY-MM-DD')).toBe('2026-04-01');
+    expect(dayjs(visit.nextReview).format('YYYY-MM-DD')).toBe('2026-10-01');
+  });
+
   it('reads warfarin from the latest consultation that answers Cardiac Medication, and its dose', () => {
     const vkas = config.consultations.vitaminKAntagonists;
     expect(warfarinOf([consultation('new', '2026-09-01', [warfarinGroup()])], c, vkas)).toEqual({ dose: '5 mg daily' });
@@ -304,6 +312,26 @@ describe('chart pages by role', () => {
     expect(await screen.findByTestId('consultation-cardiac-clinic')).toHaveTextContent('Gulu RRH');
     expect(screen.getByTestId('consultation-last')).toHaveTextContent(/Apr.*2026/);
     expect(screen.getByTestId('consultation-next')).toHaveAttribute('data-overdue', 'true');
+  });
+
+  it('takes the last consultation by Date of Consultation Visit, not an older visit typed in later (AR-272)', async () => {
+    const consultations = [
+      consultation('new', '2026-04-01', [obs(c.date, '2026-04-01T00:00:00.000+0300')]),
+      consultation('late', '2026-04-20', [obs(c.date, '2026-03-01T00:00:00.000+0300')]),
+    ];
+    serve({ consultations });
+    const { unmount } = renderIn(<ConsultationCard patientUuid="winnie" />);
+
+    expect(await screen.findByTestId('consultation-last')).toHaveTextContent(/01.*Apr.*2026/);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit last consultation' }));
+    expect(openForm).toHaveBeenCalledWith(config.consultations.form, undefined, 'new');
+    unmount();
+
+    serve({ consultations });
+    renderIn(<Consultations patientUuid="winnie" />);
+    const rows = await screen.findAllByTestId('consultation-row');
+    expect(rows[0]).toHaveTextContent(/Apr.*2026/);
+    expect(rows[1]).toHaveTextContent(/Mar.*2026/);
   });
 
   it('links Details to the Consultation visits page, for a user who may not record one too', async () => {

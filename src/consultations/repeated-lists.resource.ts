@@ -1,6 +1,6 @@
 import { parseDate } from '@openmrs/esm-framework';
 import { type Config } from '../config-schema';
-import { answersIn, answerText, type ChartEncounter } from './consultations.resource';
+import { answersIn, answerText, type ChartEncounter, newestFirst } from './consultations.resource';
 
 type Concepts = Config['consultations']['concepts'];
 
@@ -25,6 +25,7 @@ export interface ListedItem {
  */
 export function toListedItems(encounters: Array<ChartEncounter>, concepts: Concepts, list: string): Array<ListedItem> {
   const byKey = new Map<string, { name: string; recorded: string; consulted: string; latest: ChartEncounter }>();
+  const newer = newestFirst(concepts.date);
   for (const encounter of encounters) {
     for (const group of answersIn(encounter.obs, list)) {
       const [name] = answersIn(group.groupMembers, list);
@@ -46,7 +47,8 @@ export function toListedItems(encounters: Array<ChartEncounter>, concepts: Conce
       if (time(encounter.encounterDatetime) < time(seen.consulted)) {
         seen.consulted = encounter.encounterDatetime;
       }
-      if (time(encounter.encounterDatetime) > time(seen.latest.encounterDatetime)) {
+      // The latest by Date of Consultation Visit, not the last one saved (AR-272).
+      if (newer(encounter, seen.latest) < 0) {
         seen.latest = encounter;
       }
       byKey.set(key, seen);

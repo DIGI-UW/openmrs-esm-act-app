@@ -207,7 +207,7 @@ describe('ProphylaxisCard', () => {
     await waitFor(() => expect(field('on-time')).toHaveTextContent('70%'));
   });
 
-  it("shows a back-entered report's adherence, as ACT Core takes the latest report by encounter date", async () => {
+  it('shows the adherence of the report Last report dates, not of a back-entered older report (AR-272)', async () => {
     const defaults = getDefaultsFromConfigSchema(configSchema) as Config;
     const { adherence, estimateDate } = defaults.prophylaxisPage.concepts;
     vi.mocked(useConfig<Config>).mockReturnValue(defaults);
@@ -224,14 +224,19 @@ describe('ProphylaxisCard', () => {
         data: url.includes('/actcore/prophylaxis')
           ? { ...winnie, type: 'Oral', regimen: null, intervalDays: 0, onTime: null, status: 'ok' }
           : {
-              results: [report('2026-09-01', '2026-09-01', 90), report('2026-09-20', '2026-08-15', 60)],
-              totalCount: 2,
+              // An older report typed in later, and a second report of the latest day, which ACT Core does not keep.
+              results: [
+                report('2026-09-01', '2026-09-01', 90),
+                report('2026-09-20', '2026-08-15', 60),
+                report('2026-09-21', '2026-09-01', 50),
+              ],
+              totalCount: 3,
             },
       })) as never);
 
     renderCard();
 
-    await waitFor(() => expect(field('on-time')).toHaveTextContent('60%'));
+    await waitFor(() => expect(field('on-time')).toHaveTextContent('90%'));
   });
 
   it('says -- for an oral regimen with no adherence reported', async () => {

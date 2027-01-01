@@ -151,6 +151,18 @@ describe('InrCard', () => {
     expect(await screen.findByTestId('inr-indication')).toHaveTextContent('Atrial fibrillation');
   });
 
+  it('takes the indication from the newest INR by Date Tested, not an older one typed in later (AR-272)', async () => {
+    const typedInLater = {
+      ...reading('2026-09-28', 2.2, { indication: 'Atrial fibrillation' }),
+      encounterDatetime: '2026-10-20T09:00:00.000+0300',
+    };
+    serve([onWarfarin], [reading('2026-10-12', 3.1, { indication: 'Mechanical valve' }), typedInLater]);
+
+    renderIn(<InrCard patientUuid="grace" />);
+
+    expect(await screen.findByTestId('inr-indication')).toHaveTextContent('Mechanical valve');
+  });
+
   it('judges a reading against the target its own INR Monitoring records, and marks that target on the chart', async () => {
     serve([onWarfarin], [reading('2026-10-12', 3.2, { target: '2.5 - 3.5' })]);
 

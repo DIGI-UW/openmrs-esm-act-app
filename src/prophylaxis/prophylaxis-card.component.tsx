@@ -55,10 +55,15 @@ export default function ProphylaxisCard({ patientUuid, title, historyLink = true
   // An oral regimen has no doses to count on time, so the card shows the latest reported adherence instead.
   const oral = summary?.type === 'Oral';
   const { entries } = useOralEntries(oral ? patientUuid : null);
-  // ACT Core takes the latest report by encounter date, not by estimate date.
+  // The latest report by its Date of Adherence Estimate, as ACT Core dates Last report, and of that day the first
+  // saved, as ACT Core keeps the smallest encounter id (AR-272).
   const latestAdherence = entries
     .filter((entry) => entry.adherence != null)
-    .sort((a, b) => b.encounterDatetime.localeCompare(a.encounterDatetime))[0]?.adherence;
+    .sort(
+      (a, b) =>
+        b.date.slice(0, 10).localeCompare(a.date.slice(0, 10)) ||
+        a.encounterDatetime.localeCompare(b.encounterDatetime),
+    )[0]?.adherence;
 
   if (error) {
     return null;

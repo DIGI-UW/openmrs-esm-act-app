@@ -43,13 +43,32 @@ const encountersUrl = (patientUuid: string, encounterType: string) =>
 export const fetchChartEncounters = (patientUuid: string, encounterType: string) =>
   openmrsFetchAll<ChartEncounter>(encountersUrl(patientUuid, encounterType)).then(({ data }) => data.results);
 
-/** A patient's encounters of one type, newest first, with each answer group's members. */
-export function useChartEncounters(patientUuid: string | null, encounterType: string) {
+/** The day an encounter's date question answers, else the day it was saved, as the server wrote it. */
+export const clinicianDay = (encounter: ChartEncounter, dateConcept?: string) => {
+  const dated = dateConcept ? answersIn(encounter.obs, dateConcept)[0]?.value : undefined;
+  return String(typeof dated === 'string' ? dated : encounter.encounterDatetime).slice(0, 10);
+};
+
+/**
+ * Orders encounters newest first by the day their date question answers, else the day they were saved, then by when
+ * they were saved, then by uuid. A form is dated the moment it is saved, so an older visit typed in after a newer one
+ * would otherwise come first (AR-272).
+ */
+export const newestFirst =
+  (dateConcept?: string) =>
+  (a: ChartEncounter, b: ChartEncounter): number =>
+    clinicianDay(b, dateConcept).localeCompare(clinicianDay(a, dateConcept)) ||
+    parseDate(b.encounterDatetime).getTime() - parseDate(a.encounterDatetime).getTime() ||
+    b.uuid.localeCompare(a.uuid);
+
+/**
+ * A patient's encounters of one type, newest first, with each answer group's members: by the date question given,
+ * where the form has one, else by when they were saved.
+ */
+export function useChartEncounters(patientUuid: string | null, encounterType: string, dateConcept?: string) {
   const url = patientUuid ? encountersUrl(patientUuid, encounterType) : null;
   const { data, error, isLoading } = useOpenmrsFetchAll<ChartEncounter>(url);
-  const encounters = [...(data ?? [])].sort(
-    (a, b) => parseDate(b.encounterDatetime).getTime() - parseDate(a.encounterDatetime).getTime(),
-  );
+  const encounters = [...(data ?? [])].sort(newestFirst(dateConcept));
   return { encounters, error, isLoading };
 }
 
@@ -90,9 +109,10 @@ export function toConsultation(encounter: ChartEncounter, concepts: Config['cons
   const [amount] = answersIn(encounter.obs, concepts.nextAmount);
   const [period] = answersIn(encounter.obs, concepts.nextPeriod);
   const unit = period ? periodUnits[answerUuid(period.value)] : undefined;
+  // From the Date of Consultation Visit shown beside it, as ACT Core and the reports count it (AR-271).
   const nextReview =
     amount && unit
-      ? dayjs(parseDate(encounter.encounterDatetime))
+      ? dayjs(date)
           .add(Math.round(Number(amount.value)), unit)
           .toDate()
       : null;
@@ -109,10 +129,14 @@ export function toConsultation(encounter: ChartEncounter, concepts: Config['cons
   };
 }
 
-/** The patient's consultations, newest first. */
+/** The patient's consultations, newest first by Date of Consultation Visit. */
 export function useConsultations(patientUuid: string | null) {
   const { consultations } = useConfig<Config>();
-  const { encounters, error, isLoading } = useChartEncounters(patientUuid, consultations.encounterType);
+  const { encounters, error, isLoading } = useChartEncounters(
+    patientUuid,
+    consultations.encounterType,
+    consultations.concepts.date,
+  );
   return {
     consultations: encounters.map((encounter) => toConsultation(encounter, consultations.concepts)),
     encounters,
